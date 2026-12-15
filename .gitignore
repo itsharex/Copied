@@ -4,3 +4,5 @@ mygo_windows_*.syso
 /.mygo-deps/
 /go.work
 /go.work.sum
+/.codegraph/
+/output/
