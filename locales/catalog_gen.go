@@ -1523,3 +1523,43 @@ func NoAppsToIgnore() string { return In(i18n.Locale()).NoAppsToIgnore() }
 func (msgs Messages) NoAppsToIgnore() string {
 	return Catalog.Format(msgs.locale, "noAppsToIgnore", nil)
 }
+
+// AfterPaste says "Clipboard after pasting"
+// in the language the app shows.
+func AfterPaste() string { return In(i18n.Locale()).AfterPaste() }
+
+// AfterPaste says "Clipboard after pasting"
+// in the language of msgs.
+func (msgs Messages) AfterPaste() string {
+	return Catalog.Format(msgs.locale, "afterPaste", nil)
+}
+
+// AfterPasteHint says "Restore puts back what you copied before, 0.4 s after pasting from the panel. Copy only and the Stack are not affected."
+// in the language the app shows.
+func AfterPasteHint() string { return In(i18n.Locale()).AfterPasteHint() }
+
+// AfterPasteHint says "Restore puts back what you copied before, 0.4 s after pasting from the panel. Copy only and the Stack are not affected."
+// in the language of msgs.
+func (msgs Messages) AfterPasteHint() string {
+	return Catalog.Format(msgs.locale, "afterPasteHint", nil)
+}
+
+// KeepPasted says "Keep pasted item"
+// in the language the app shows.
+func KeepPasted() string { return In(i18n.Locale()).KeepPasted() }
+
+// KeepPasted says "Keep pasted item"
+// in the language of msgs.
+func (msgs Messages) KeepPasted() string {
+	return Catalog.Format(msgs.locale, "keepPasted", nil)
+}
+
+// RestoreClipboard says "Restore previous"
+// in the language the app shows.
+func RestoreClipboard() string { return In(i18n.Locale()).RestoreClipboard() }
+
+// RestoreClipboard says "Restore previous"
+// in the language of msgs.
+func (msgs Messages) RestoreClipboard() string {
+	return Catalog.Format(msgs.locale, "restoreClipboard", nil)
+}

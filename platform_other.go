@@ -8,6 +8,9 @@ import "github.com/egoist/mygo"
 // content instead.
 func clipboardSeq() (seq int64, ok bool) { return 0, false }
 
+// clipboardKept is never known here, where pastes do not restore it.
+func clipboardKept(int64) bool { return false }
+
 func frontWindow() uintptr { return 0 }
 
 // clipboardSource is unknown here.

@@ -747,6 +747,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 			}
 			a.themeOptions(c)
 			a.languageOptions(c)
+			a.afterPasteOptions(c)
 			a.ignoredAppsOptions(c)
 
 			ui.Box(c).Height(1).Shrink(0).Background(t.Border.Alpha(0.7))

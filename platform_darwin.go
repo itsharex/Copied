@@ -25,6 +25,13 @@ func clipboardSeq() (seq int64, ok bool) {
 	return int64(pasteboard.Send(selChangeCount)), true
 }
 
+// clipboardKept reports whether the clipboard still holds what the app wrote
+// when its change count was mark.
+func clipboardKept(mark int64) bool {
+	seq, ok := clipboardSeq()
+	return ok && seq == mark
+}
+
 // frontWindow uses the active app's process on macOS. The panel takes the
 // keyboard without activating the app.
 func frontWindow() uintptr { return uintptr(frontmostPID()) }

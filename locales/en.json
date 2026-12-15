@@ -148,5 +148,9 @@
   "ignoreApp": "Don't record {name}",
   "unignoreApp": "Record {name} again",
   "addIgnoredApp": "Add app",
-  "noAppsToIgnore": "No other apps have copied anything yet"
+  "noAppsToIgnore": "No other apps have copied anything yet",
+  "afterPaste": "Clipboard after pasting",
+  "afterPasteHint": "Restore puts back what you copied before, 0.4 s after pasting from the panel. Copy only and the Stack are not affected.",
+  "keepPasted": "Keep pasted item",
+  "restoreClipboard": "Restore previous"
 }

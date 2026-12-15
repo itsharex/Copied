@@ -114,6 +114,8 @@ type pasteRequest struct {
 	writes []func() bool
 	panel  *mygo.Window // when set, the panel hides after the first successful write
 	epoch  uint64       // cancel a queued request if its panel session ended
+	// restore puts back what the clipboard held, after the last paste.
+	restore bool
 }
 
 // queuePaste serializes clipboard writes and paste events from the panel and
@@ -137,6 +139,7 @@ func (a *app) queuePaste(p pasteRequest) {
 
 func (a *app) runPaste(p pasteRequest) {
 	started := false
+	var saved *savedClipboard
 	for _, write := range p.writes {
 		var ok, canceled bool
 		mygo.RunOnMain(func() {
@@ -145,19 +148,29 @@ func (a *app) runPaste(p pasteRequest) {
 				canceled = true
 				return
 			}
+			if p.restore && !started && saved == nil {
+				saved = saveClipboard()
+			}
 			ok = write()
+			if ok && saved != nil {
+				saved.mark, _ = clipboardSeq()
+			}
 			if ok && !started && p.panel != nil {
 				p.panel.Hide()
 			}
 		})
 		if canceled {
-			return
+			break
 		}
 		if ok {
 			started = true
 			pasteInto(p.target)
 			time.Sleep(pasteGap)
 		}
+	}
+	if started && saved != nil {
+		time.Sleep(restoreDelay - pasteGap) // the last paste waited pasteGap
+		mygo.RunOnMain(func() { a.restoreClipboard(saved) })
 	}
 }
 

@@ -29,6 +29,9 @@ type Settings struct {
 	Theme string `json:"theme,omitempty"`
 	// IgnoredApps names the source apps whose copies are not recorded.
 	IgnoredApps []string `json:"ignoredApps,omitempty"`
+	// AfterPaste is what the clipboard holds after a paste from the panel:
+	// empty leaves the clip pasted; "restore" puts back what was there.
+	AfterPaste string `json:"afterPaste,omitempty"`
 }
 
 func settingsPath() (string, error) {

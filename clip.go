@@ -108,12 +108,8 @@ var concealedFormats = []string{
 // when there is nothing to keep. It reads files first, then text, then a
 // picture: a spreadsheet's cells come with a picture of them, but are text.
 func readClipboard() *Clip {
-	for _, f := range mygo.Clipboard.AvailableFormats() {
-		for _, concealed := range concealedFormats {
-			if strings.EqualFold(f, concealed) {
-				return nil
-			}
-		}
+	if clipboardConcealed() {
+		return nil
 	}
 	formats := mygo.Clipboard.Formats()
 	if slices.Contains(formats, transfer.FileList) || slices.Contains(formats, transfer.URIList) {
@@ -144,6 +140,19 @@ func readClipboard() *Clip {
 		}
 	}
 	return nil
+}
+
+// clipboardConcealed reports whether a password manager marked what is on
+// the clipboard as not to be recorded.
+func clipboardConcealed() bool {
+	for _, f := range mygo.Clipboard.AvailableFormats() {
+		for _, concealed := range concealedFormats {
+			if strings.EqualFold(f, concealed) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func textKind(text string) Kind {

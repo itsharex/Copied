@@ -8,6 +8,7 @@ import (
 	"image/draw"
 	"image/png"
 	"log"
+	"os"
 	"strings"
 	"syscall"
 	"time"
@@ -17,6 +18,7 @@ import (
 var (
 	user32                         = syscall.NewLazyDLL("user32.dll")
 	procGetClipboardSequenceNumber = user32.NewProc("GetClipboardSequenceNumber")
+	procGetClipboardOwner          = user32.NewProc("GetClipboardOwner")
 	procGetForegroundWindow        = user32.NewProc("GetForegroundWindow")
 	procSetForegroundWindow        = user32.NewProc("SetForegroundWindow")
 	procIsWindow                   = user32.NewProc("IsWindow")
@@ -219,6 +221,20 @@ func imageDIB(img image.Image) []byte {
 func clipboardSeq() (seq int64, ok bool) {
 	n, _, _ := procGetClipboardSequenceNumber.Call()
 	return int64(n), true
+}
+
+// clipboardKept reports whether the clipboard still holds what the app wrote
+// when its sequence was mark. The sequence alone does not tell: it changes
+// too as an app reads what MyGo renders on demand, and MyGo's window owns the
+// clipboard then. A picture the app writes itself has no owner.
+func clipboardKept(mark int64) bool {
+	if owner, _, _ := procGetClipboardOwner.Call(); owner != 0 {
+		var pid uint32
+		procGetWindowThreadProcessId.Call(owner, uintptr(unsafe.Pointer(&pid)))
+		return int(pid) == os.Getpid()
+	}
+	seq, _ := clipboardSeq()
+	return seq == mark
 }
 
 // frontWindow returns the window the user is in, to give the keyboard back

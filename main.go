@@ -243,7 +243,7 @@ func (a *app) paste(i int, plain bool) {
 		id, kind := a.clips[i].ID, a.clips[i].Kind
 		writes = []func() bool{func() bool { return a.copyForPaste(id, kind, target, plain) }}
 	}
-	a.queuePaste(pasteRequest{target: target, writes: writes, panel: a.panel, epoch: a.panelEpoch})
+	a.queuePaste(pasteRequest{target: target, writes: writes, panel: a.panel, epoch: a.panelEpoch, restore: a.restoresClipboard()})
 }
 
 func (a *app) copyForPaste(id int64, kind Kind, target uintptr, plain bool) bool {

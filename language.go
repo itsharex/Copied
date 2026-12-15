@@ -47,27 +47,33 @@ type settingChoice struct{ value, label string }
 // settingChoices is a row of the settings dialog: the setting's name, then
 // a button for each of its values, the one chosen in the accent.
 func settingChoices(c *ui.Context, key, title string, value *string, choices []settingChoice, change func(string)) {
-	t := c.Theme()
 	ui.Row(c.Key(key)).Gap(12).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, title).FontSize(13).FontWeight(550).Grow(1)
-		ui.RadioGroup(c.Key("choices"), func() {
-			for _, choice := range choices {
-				v := choice.value
-				button := ui.RadioBase(c.Key(v), value, v).Height(34).PaddingX(10).
-					Center().Radius(6).Cursor(ui.CursorPointer).Label(choice.label).
-					OnChange(func() { change(v) })
-				fill, ink, border := t.Surface, t.Text, t.Border
-				if *value == v {
-					fill, ink, border = t.Accent.Alpha(0.12), t.Accent, t.Accent
-				} else if button.Hovered() {
-					fill = t.SurfaceHover
-				}
-				button.Background(fill).Border(1, border).TextColor(ink).Children(func() {
-					ui.Text(c, choice.label).FontSize(12).SingleLine()
-				})
-			}
-		}).Row().Gap(4).Label(title)
+		choiceButtons(c, title, value, choices, change)
 	})
+}
+
+// choiceButtons is a button for each of a setting's values, the one chosen
+// in the accent.
+func choiceButtons(c *ui.Context, title string, value *string, choices []settingChoice, change func(string)) {
+	t := c.Theme()
+	ui.RadioGroup(c.Key("choices"), func() {
+		for _, choice := range choices {
+			v := choice.value
+			button := ui.RadioBase(c.Key(v), value, v).Height(34).PaddingX(10).
+				Center().Radius(6).Cursor(ui.CursorPointer).Label(choice.label).
+				OnChange(func() { change(v) })
+			fill, ink, border := t.Surface, t.Text, t.Border
+			if *value == v {
+				fill, ink, border = t.Accent.Alpha(0.12), t.Accent, t.Accent
+			} else if button.Hovered() {
+				fill = t.SurfaceHover
+			}
+			button.Background(fill).Border(1, border).TextColor(ink).Children(func() {
+				ui.Text(c, choice.label).FontSize(12).SingleLine()
+			})
+		}
+	}).Row().Gap(4).Label(title)
 }
 
 func filterLabelsFor(locale string) [8]string {
