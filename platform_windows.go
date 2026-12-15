@@ -18,7 +18,6 @@ import (
 var (
 	user32                         = syscall.NewLazyDLL("user32.dll")
 	procGetClipboardSequenceNumber = user32.NewProc("GetClipboardSequenceNumber")
-	procGetClipboardOwner          = user32.NewProc("GetClipboardOwner")
 	procGetForegroundWindow        = user32.NewProc("GetForegroundWindow")
 	procSetForegroundWindow        = user32.NewProc("SetForegroundWindow")
 	procIsWindow                   = user32.NewProc("IsWindow")
