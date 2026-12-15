@@ -1563,3 +1563,13 @@ func RestoreClipboard() string { return In(i18n.Locale()).RestoreClipboard() }
 func (msgs Messages) RestoreClipboard() string {
 	return Catalog.Format(msgs.locale, "restoreClipboard", nil)
 }
+
+// PasswordManagersSkipped says "Items password managers mark as hidden are never recorded"
+// in the language the app shows.
+func PasswordManagersSkipped() string { return In(i18n.Locale()).PasswordManagersSkipped() }
+
+// PasswordManagersSkipped says "Items password managers mark as hidden are never recorded"
+// in the language of msgs.
+func (msgs Messages) PasswordManagersSkipped() string {
+	return Catalog.Format(msgs.locale, "passwordManagersSkipped", nil)
+}

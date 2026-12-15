@@ -48,7 +48,10 @@ func (a *app) ignoredAppsOptions(c *ui.Context) {
 	t, tx := c.Theme(), locales.In(c.Locale())
 	ui.Column(c.Key("ignored-apps")).Gap(8).Children(func() {
 		ui.Column(c).Gap(2).Children(func() {
-			ui.Text(c, tx.IgnoredApps()).FontSize(13).FontWeight(550)
+			ui.Row(c).Gap(8).AlignItems(ui.Baseline).Children(func() {
+				ui.Text(c, tx.IgnoredApps()).FontSize(13).FontWeight(550)
+				ui.Text(c, tx.PasswordManagersSkipped()).FontSize(11.5).TextColor(t.TextMuted)
+			})
 			ui.Text(c, tx.IgnoredAppsHint()).FontSize(11.5).TextColor(t.TextMuted)
 		})
 		ui.Row(c).Wrap().Gap(6).Children(func() {
