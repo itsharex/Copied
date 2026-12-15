@@ -123,7 +123,7 @@ func (s *Store) migrateCodeClips(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if len(version.Values) > 0 && integer(version.Values[0][0]) >= 3 {
+	if len(version.Values) > 0 && integer(version.Values[0][0]) >= 4 {
 		return nil
 	}
 	var statements []sqlite.Statement
@@ -146,7 +146,7 @@ func (s *Store) migrateCodeClips(ctx context.Context) error {
 			}
 		}
 	}
-	statements = append(statements, sqlite.Statement{SQL: `PRAGMA user_version = 3`})
+	statements = append(statements, sqlite.Statement{SQL: `PRAGMA user_version = 4`})
 	_, err = s.db.Transaction(ctx, statements)
 	return err
 }

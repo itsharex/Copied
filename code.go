@@ -80,12 +80,70 @@ func inferCodeLanguage(s string) (string, bool) {
 	if len(s) >= 2 && (s[0] == '{' || s[0] == '[') && json.Valid([]byte(s)) {
 		return "JSON", true
 	}
+	// Before the rules: a flow mapping such as {app: web} reads as CSS.
+	if looksLikeYAML(s) {
+		return "YAML", true
+	}
 	for _, rule := range codeRules {
 		if rule.pattern.MatchString(s) {
 			return rule.language, true
 		}
 	}
 	return "", false
+}
+
+// yamlKey is a line of a YAML mapping, or of a list of them: its indent,
+// key and value, which may be empty or a comment.
+var yamlKey = regexp.MustCompile(`^( *)(?:- +)?(?:[A-Za-z_][\w.-]*|"[^"\n]+"|'[^'\n]+')\s*:(?:\s+(.*))?$`)
+
+// looksLikeYAML takes nested mappings for YAML: every line a key, a list
+// item, a comment or the text of a block scalar, at least three keys, and
+// a key with no value whose next line is indented more. A flat list of
+// "Name: value" lines stays text, as mail headers and notes are.
+func looksLikeYAML(s string) bool {
+	keys, nested := 0, false
+	parent := -1 // the indent of a key whose value is on the lines below
+	block := -1  // the indent of a key whose value is a block scalar
+	for line := range strings.Lines(s) {
+		line = strings.TrimRight(line, "\r\n")
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if block >= 0 {
+			if indent > block {
+				continue
+			}
+			block = -1
+		}
+		if strings.HasPrefix(trimmed, "#") || trimmed == "---" {
+			continue
+		}
+		if line[indent] == '\t' {
+			return false // YAML indents with spaces only
+		}
+		if parent >= 0 && indent > parent {
+			nested = true
+		}
+		parent = -1
+		if m := yamlKey.FindStringSubmatch(line); m != nil {
+			keys++
+			value := strings.TrimSpace(m[2])
+			switch {
+			case value == "" || strings.HasPrefix(value, "#"):
+				parent = indent
+			case value[0] == '|' || value[0] == '>':
+				block = indent
+			}
+			continue
+		}
+		if trimmed == "-" || strings.HasPrefix(trimmed, "- ") {
+			continue
+		}
+		return false
+	}
+	return nested && keys >= 3
 }
 
 type codePreview struct {
