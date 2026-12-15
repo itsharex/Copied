@@ -150,7 +150,7 @@
   "addIgnoredApp": "添加应用",
   "noAppsToIgnore": "暂无其他复制过内容的应用",
   "afterPaste": "粘贴后的剪贴板",
-  "afterPasteHint": "选择恢复后，从面板粘贴 0.4 秒后剪贴板会还原为粘贴前的内容。「仅复制」和 Stack 不受影响。",
+  "afterPasteHint": "从面板粘贴后，剪贴板会还原为粘贴前的内容",
   "keepPasted": "保留粘贴的内容",
   "restoreClipboard": "恢复原内容"
 }

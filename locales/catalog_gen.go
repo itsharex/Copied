@@ -1534,11 +1534,11 @@ func (msgs Messages) AfterPaste() string {
 	return Catalog.Format(msgs.locale, "afterPaste", nil)
 }
 
-// AfterPasteHint says "Restore puts back what you copied before, 0.4 s after pasting from the panel. Copy only and the Stack are not affected."
+// AfterPasteHint says "After pasting from the panel, puts back what you copied before."
 // in the language the app shows.
 func AfterPasteHint() string { return In(i18n.Locale()).AfterPasteHint() }
 
-// AfterPasteHint says "Restore puts back what you copied before, 0.4 s after pasting from the panel. Copy only and the Stack are not affected."
+// AfterPasteHint says "After pasting from the panel, puts back what you copied before."
 // in the language of msgs.
 func (msgs Messages) AfterPasteHint() string {
 	return Catalog.Format(msgs.locale, "afterPasteHint", nil)
