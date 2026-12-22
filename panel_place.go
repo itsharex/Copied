@@ -9,7 +9,7 @@ import (
 
 const (
 	panelDragStart = 4  // DIPs the pointer moves before the panel follows it
-	panelSnap      = 14 // DIPs from the middle of the display that draw the panel there
+	panelSnap      = 24 // DIPs from the middle of the display where the panel starts to be drawn there
 )
 
 // panelDrag is the pointer moving the panel, by any part of it that does
@@ -44,13 +44,24 @@ func placeOf(start, length, size, pos int) float64 {
 	return max(-1, min(off/free, 1))
 }
 
-// snapToCenter draws pos to the middle of an area when it is near.
+// snapToCenter draws pos to the middle of an area when it is near: the more
+// the nearer, and all the way within a quarter of near. Nowhere does it
+// jump, as something dragged along the middle would shake.
 func snapToCenter(start, length, size, pos, near int) (int, bool) {
 	center := placeAt(start, length, size, 0)
-	if d := pos - center; d < -near || d > near {
+	d := pos - center
+	dist, hold := max(d, -d), near/4
+	if dist >= near {
 		return pos, false
 	}
-	return center, true
+	if dist <= hold {
+		return center, true
+	}
+	dist = (dist - hold) * near / (near - hold)
+	if d < 0 {
+		dist = -dist
+	}
+	return center + dist, false
 }
 
 // dragPanel moves the panel with the pointer pressing body, which gets only
