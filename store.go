@@ -281,6 +281,16 @@ func (s *Store) Text(id int64) (string, error) {
 	return str(rows.Values[0][0]), nil
 }
 
+// FileList returns the whole text of a clip of files, their paths. It is
+// empty when the clip is gone or holds something else.
+func (s *Store) FileList(id int64) (string, error) {
+	rows, err := s.db.Query(context.Background(), `SELECT text FROM clips WHERE id = ? AND kind = 'files'`, id)
+	if err != nil || len(rows.Values) == 0 {
+		return "", err
+	}
+	return str(rows.Values[0][0]), nil
+}
+
 // Image returns the whole PNG of an image clip, for its preview.
 func (s *Store) Image(id int64) []byte {
 	rows, err := s.db.Query(context.Background(), `SELECT data FROM clips WHERE id = ?`, id)

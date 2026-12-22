@@ -99,7 +99,7 @@ func (a *app) pasteNext() {
 		a.stack = a.stack[1:]
 		if a.store.Has(id) {
 			write := func() bool { return a.copyClip(id, false) }
-			a.queuePaste(pasteRequest{target: target, writes: []func() bool{write}})
+			a.queuePaste(pasteRequest{target: target, ids: []int64{id}, writes: []func() bool{write}})
 			break
 		}
 	}
@@ -111,6 +111,7 @@ const pasteGap = 150 * time.Millisecond
 
 type pasteRequest struct {
 	target uintptr
+	ids    []int64 // the clips to paste, whose files are looked for first
 	writes []func() bool
 	panel  *mygo.Window // when set, the panel hides after the first successful write
 	epoch  uint64       // cancel a queued request if its panel session ended
@@ -138,6 +139,7 @@ func (a *app) queuePaste(p pasteRequest) {
 }
 
 func (a *app) runPaste(p pasteRequest) {
+	a.lookBeforePaste(p.ids)
 	started := false
 	var saved *savedClipboard
 	for _, write := range p.writes {

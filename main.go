@@ -109,6 +109,11 @@ type app struct {
 	thumbClock uint64
 	thumbLimit int
 
+	fileChecks map[int64]*fileCheck // which files of the clips are gone, by clip
+	fileSlots  chan struct{}        // bounds the looks for files in the background
+	refused    []int64              // the clips last refused, as their files are gone
+	refusedAt  time.Time
+
 	stack     []int64          // clips to paste in turn, first to last
 	stackKeys string           // the stack accelerator currently registered
 	shortcuts shortcutRegistry // nil uses the native global shortcut registry
@@ -216,6 +221,10 @@ func (a *app) copyClip(id int64, plain bool) bool {
 		log.Print("reading clip: ", err)
 		return false
 	}
+	if !a.keepPresent(clip) {
+		a.refuse(id)
+		return false
+	}
 	a.ownUntil.Store(time.Now().Add(ownWrite).UnixMilli())
 	if err := writeClipboard(clip, plain); err != nil {
 		log.Print("writing the clipboard: ", err)
@@ -234,16 +243,18 @@ func (a *app) paste(i int, plain bool) {
 	}
 	target := a.target
 	var writes []func() bool
-	if ids := a.batchIDs(i); ids != nil {
+	ids := a.batchIDs(i)
+	if ids != nil {
 		// Shift+Enter pastes pictures as paths, as into a terminal, which
 		// serves the terminals terminalWindow does not recognize.
 		terminal := plain || terminalWindow(target)
 		writes = a.batchPasteWrites(ids, target, plain, terminal)
 	} else {
 		id, kind := a.clips[i].ID, a.clips[i].Kind
+		ids = []int64{id}
 		writes = []func() bool{func() bool { return a.copyForPaste(id, kind, target, plain) }}
 	}
-	a.queuePaste(pasteRequest{target: target, writes: writes, panel: a.panel, epoch: a.panelEpoch, restore: a.restoresClipboard()})
+	a.queuePaste(pasteRequest{target: target, ids: slices.Clone(ids), writes: writes, panel: a.panel, epoch: a.panelEpoch, restore: a.restoresClipboard()})
 }
 
 func (a *app) copyForPaste(id int64, kind Kind, target uintptr, plain bool) bool {
@@ -255,6 +266,10 @@ func (a *app) copyForPaste(id int64, kind Kind, target uintptr, plain bool) bool
 
 // copyOnly copies a clip and hides the panel, to paste by hand.
 func (a *app) copyOnly(i int) {
+	if ids := a.fileClips(i); ids != nil {
+		a.copyFilesOnly(ids)
+		return
+	}
 	if a.copy(i, false) {
 		a.panel.Hide()
 	}

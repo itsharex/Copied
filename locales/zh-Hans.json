@@ -140,6 +140,8 @@
   "darkTheme": "深色",
   "openFile": "按住 {modifier} 并单击以用默认应用打开",
   "openFileFailed": "无法打开 {name}",
+  "fileGone": "文件已失效",
+  "filesGone": "{gone}/{total} 已失效",
   "clearHistoryTitle": "清空历史？",
   "clearHistoryHint": "分组中的内容会保留，其余记录将被删除，且无法撤销。",
   "clear": "清空",

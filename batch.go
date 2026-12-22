@@ -146,17 +146,23 @@ func (a *app) batchPasteWrites(ids []int64, target uintptr, plain, terminal bool
 // moves them to the front of the history.
 func (a *app) copyBatch(ids []int64, plain bool) bool {
 	clips := make([]*Clip, 0, len(ids))
+	var gone []int64 // the clips none of whose files are left
 	for _, id := range ids {
 		clip, err := a.store.Get(id)
 		if err != nil {
 			log.Print("reading clip: ", err)
 		}
-		if clip != nil {
+		if clip != nil && !a.keepPresent(clip) {
+			gone = append(gone, id)
+		} else if clip != nil {
 			clips = append(clips, clip)
 		}
 	}
 	merged := mergeClips(clips)
 	if merged == nil {
+		if len(gone) > 0 {
+			a.refuse(gone...)
+		}
 		return false
 	}
 	a.ownUntil.Store(time.Now().Add(ownWrite).UnixMilli())
@@ -165,6 +171,9 @@ func (a *app) copyBatch(ids []int64, plain bool) bool {
 		return false
 	}
 	for _, id := range slices.Backward(ids) {
+		if slices.Contains(gone, id) {
+			continue
+		}
 		if err := a.store.Touch(id); err != nil {
 			log.Print(err)
 		}

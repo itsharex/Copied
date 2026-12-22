@@ -416,6 +416,7 @@ func (a *app) row(c *ui.Context, i int, clip *Clip) (action func()) {
 	selected := i == a.chosen
 	picked := a.pickOrder(clip.ID) > 0
 	hue := kindColor(clip.Kind, t.Dark)
+	a.lookForFiles(clip, false)
 
 	row := ui.Row(c.Key(clip.ID)).Height(rowHeight).Shrink(0).PaddingX(10).Gap(10).AlignItems(ui.Center).
 		Radius(9).Cursor(ui.CursorPointer).Label(kindLabel(clip.Kind, c.Locale()))
@@ -435,6 +436,12 @@ func (a *app) row(c *ui.Context, i int, clip *Clip) (action func()) {
 		}
 	}
 	row.Transition(rowMotion)
+	fade := a.goneFade(row, i, clip)
+	if shift, flash := a.refusal(c, clip.ID); flash > 0 {
+		row.Translate(shift, 0).Draw(func(p *ui.Painter, r ui.Rect) {
+			p.Fill(r, t.Danger.Alpha(flash), 9)
+		})
+	}
 
 	if selected && a.scrollTo {
 		row.ScrollIntoView()
@@ -459,17 +466,28 @@ func (a *app) row(c *ui.Context, i int, clip *Clip) (action func()) {
 			ui.Box(c).Size(28, 28).Shrink(0).Radius(8).Background(ui.Hex(strings.TrimSpace(clip.Text))).
 				InsetShadow(0, 0, 0, 1, t.Text.Alpha(0.12))
 		default:
+			hue := hue.Mix(t.TextMuted, fade)
 			ui.Box(c).Size(28, 28).Shrink(0).Center().Radius(8).Background(hue.Alpha(0.13)).Children(func() {
 				ui.Icon(c, kindIcon(clip.Kind)).FontSize(13).TextColor(hue)
 			})
 		}
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, rowTitle(clip, c.Locale())).FontSize(12.5).FontWeight(500).SingleLine()
+			name := rowTitle(clip, c.Locale())
+			title := ui.Text(c, name).FontSize(12.5).FontWeight(500).SingleLine()
+			if fade > 0 {
+				ink := t.Text.Mix(t.TextMuted, fade)
+				title.TextColor(ink).DrawOver(strikeOut(ui.Span{Text: name, Size: 12.5, Weight: 500}, fade, ink))
+			}
 			meta := ago(clip.UsedAt, c.Locale())
 			if clip.Source != "" {
 				meta += " · " + clip.Source
 			}
-			ui.Text(c, meta+" · "+clip.detail(c.Locale())).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			if gone, _ := a.goneFiles(clip); gone > 0 {
+				meta = a.clipDetail(clip, c.Locale()) + " · " + meta // first, not to be cut off
+			} else {
+				meta += " · " + clip.detail(c.Locale())
+			}
+			ui.Text(c, meta).FontSize(11).TextColor(t.TextMuted).SingleLine()
 		})
 		if len(clip.GroupIDs) > 0 || clip.Pinned {
 			ui.Icon(c, iconFolder).FontSize(12).Shrink(0).TextColor(kindColor(KindFiles, t.Dark)).Description(tx.Groups())

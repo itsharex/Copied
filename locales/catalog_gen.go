@@ -1434,6 +1434,26 @@ func (msgs Messages) OpenFileFailed(name string) string {
 	return Catalog.Format(msgs.locale, "openFileFailed", map[string]any{"name": name})
 }
 
+// FileGone says "File missing"
+// in the language the app shows.
+func FileGone() string { return In(i18n.Locale()).FileGone() }
+
+// FileGone says "File missing"
+// in the language of msgs.
+func (msgs Messages) FileGone() string {
+	return Catalog.Format(msgs.locale, "fileGone", nil)
+}
+
+// FilesGone says "{gone} of {total} missing"
+// in the language the app shows.
+func FilesGone(gone string, total string) string { return In(i18n.Locale()).FilesGone(gone, total) }
+
+// FilesGone says "{gone} of {total} missing"
+// in the language of msgs.
+func (msgs Messages) FilesGone(gone string, total string) string {
+	return Catalog.Format(msgs.locale, "filesGone", map[string]any{"gone": gone, "total": total})
+}
+
 // ClearHistoryTitle says "Clear history?"
 // in the language the app shows.
 func ClearHistoryTitle() string { return In(i18n.Locale()).ClearHistoryTitle() }

@@ -140,6 +140,8 @@
   "darkTheme": "Dark",
   "openFile": "{modifier}+click to open with the default app",
   "openFileFailed": "Could not open {name}.",
+  "fileGone": "File missing",
+  "filesGone": "{gone} of {total} missing",
   "clearHistoryTitle": "Clear history?",
   "clearHistoryHint": "Items in groups are kept. Everything else is removed from history, and this cannot be undone.",
   "clear": "Clear",

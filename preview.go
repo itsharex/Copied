@@ -97,6 +97,7 @@ func (a *app) previewOf(clip *Clip) *clipPreview {
 	}
 	p.reset()
 	p.id = clip.ID
+	a.lookForFiles(clip, true)
 	if clip.Kind == KindImage {
 		p.loaded = true
 		store, id := a.store, clip.ID
@@ -513,7 +514,7 @@ func (a *app) detail(c *ui.Context) (action func()) {
 				ui.Icon(c, kindIcon(clip.Kind)).FontSize(13).TextColor(hue)
 			})
 			ui.Text(c, kindLabel(clip.Kind, c.Locale())).FontSize(12.5).FontWeight(600).SingleLine()
-			meta := clip.detail(c.Locale())
+			meta := a.clipDetail(clip, c.Locale())
 			if textual && p.loaded {
 				meta += " · " + tx.LineCount(p.lines)
 			}
@@ -725,17 +726,27 @@ func (a *app) previewContent(c *ui.Context, clip *Clip, p *clipPreview, hue ui.C
 		}
 		files.Padding(12, 16).Gap(10).Children(func() {
 			for n, path := range strings.Split(text, "\n") {
+				gone, ink := a.fileGone(clip, path), hue
+				if gone {
+					ink = t.TextMuted
+				}
 				if path = strings.TrimSpace(path); path == "" {
 					continue
 				}
 				ui.Row(c.Key(n)).Gap(9).AlignItems(ui.Start).Children(func() {
-					ui.Icon(c, iconFile).FontSize(14).Shrink(0).TextColor(hue).Margin(2, 0, 0, 0)
+					ui.Icon(c, iconFile).FontSize(14).Shrink(0).TextColor(ink).Margin(2, 0, 0, 0)
 					ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Selectable().Children(func() {
 						open := p.cmdClick(func() { a.openFile(p, path) })
-						ui.Text(c, baseNames([]string{path})[0]).FontSize(12.5).FontWeight(550).
+						name := ui.Text(c, baseNames([]string{path})[0]).FontSize(12.5).FontWeight(550).
 							Cursor(ui.CursorPointer).Tooltip(openTip).HandleInput(open)
+						if gone {
+							name.TextColor(t.TextMuted).Strikethrough()
+						}
 						ui.Text(c, path).FontSize(11.5).TextColor(t.TextMuted).
 							Cursor(ui.CursorPointer).Tooltip(openTip).HandleInput(open)
+						if gone {
+							ui.Text(c, locales.In(c.Locale()).FileGone()).FontSize(11).TextColor(t.Danger)
+						}
 					})
 				})
 			}
