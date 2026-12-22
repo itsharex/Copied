@@ -552,7 +552,8 @@ func (a *app) detail(c *ui.Context) (action func()) {
 			// A click in the preview edits it; a drag still selects its text.
 			ui.Column(c.Key("click-to-edit")).Grow(1).Basis(0).MinHeight(0).
 				ObserveInput(func(ev ui.InputEvent) {
-					if p.clickedToEdit(ev) {
+					// The panel dragged stays under the pointer, as in a click.
+					if p.clickedToEdit(ev) && !a.panelDrag.moved {
 						a.startEdit(clip)
 					}
 				}).

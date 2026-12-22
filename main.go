@@ -114,6 +114,8 @@ type app struct {
 	refused    []int64              // the clips last refused, as their files are gone
 	refusedAt  time.Time
 
+	panelDrag panelDrag // the pointer moving the panel
+
 	stack     []int64          // clips to paste in turn, first to last
 	stackKeys string           // the stack accelerator currently registered
 	shortcuts shortcutRegistry // nil uses the native global shortcut registry
@@ -366,8 +368,8 @@ func (a *app) watch() {
 	}
 }
 
-// show shows the panel centered on the display with the pointer, with the
-// whole history and the newest clip chosen.
+// show shows the panel on the display with the pointer, centered or where
+// it was dragged to, with the whole history and the newest clip chosen.
 func (a *app) show() {
 	a.cardMenuID = 0
 	a.searchSession++
@@ -385,7 +387,8 @@ func (a *app) show() {
 	width := min(panelWidth, d.WorkArea.Width-2*panelMargin)
 	height := min(panelHeight, d.WorkArea.Height-2*panelMargin)
 	a.panel.SetSize(width, height)
-	a.panel.SetPosition(d.WorkArea.X+(d.WorkArea.Width-width)/2, d.WorkArea.Y+(d.WorkArea.Height-height)/2)
+	a.panel.SetPosition(placeAt(d.WorkArea.X, d.WorkArea.Width, width, a.settings.PanelX),
+		placeAt(d.WorkArea.Y, d.WorkArea.Height, height, a.settings.PanelY))
 	a.query, a.filter, a.chosen, a.scrollTo = "", FilterAll, 0, true
 	a.source = ""
 	a.picked = nil
@@ -488,6 +491,7 @@ func (a *app) panelHidden(panel *mygo.Window) {
 		return
 	}
 	restoreFront()
+	a.endPanelDrag()
 	a.lastUsed = time.Now()
 	if a.recording {
 		a.stopRecording("")

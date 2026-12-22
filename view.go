@@ -222,6 +222,7 @@ func (a *app) view(c *ui.Context) {
 	if p := rise(a.since, riseTime); p < 1 {
 		body.Translate(0, (1-p)*24).Opacity(p)
 	}
+	a.dragPanel(c, body, t)
 	body.Children(func() {
 		a.header(c)
 		a.content(c)
