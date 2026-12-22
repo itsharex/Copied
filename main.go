@@ -114,7 +114,9 @@ type app struct {
 	refused    []int64              // the clips last refused, as their files are gone
 	refusedAt  time.Time
 
-	panelDrag panelDrag // the pointer moving the panel
+	panelDrag   panelDrag      // the pointer moving the panel
+	panelTo     mygo.Rectangle // where the drag last moved it, unless the system does
+	panelCenter panelCenter    // where it is in the middle of the display meanwhile
 
 	stack     []int64          // clips to paste in turn, first to last
 	stackKeys string           // the stack accelerator currently registered
