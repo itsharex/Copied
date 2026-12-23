@@ -41,25 +41,9 @@ var patches = []patch{
 		"func (f *TranslationFolder) fold(s *Scene) *Scene {\n",
 		"func (f *TranslationFolder) fold(s *Scene) *Scene {\n\t// Drop the previous scene even when this one needs no folding.\n\t// Clear before reslicing so shorter scenes cannot retain the tail.\n\tclear(f.ops)\n\tf.ops = f.ops[:0]\n\tf.s = Scene{}\n",
 	}}},
-	// The data dragged keeps the streams the shell's drag helper gives it,
-	// without which the helper shows a blank page for the picture dragged,
-	// and dragFeedback chooses the pointer.
+	// dragFeedback chooses the pointer of a drag.
 	{"internal/windows/surface_drag.go", "5f303aa5d877f679d964acf3f665b20e575df7c3238bd75b1deaa12faee46d4e", [][2]string{
 		{"return dragDefaultCursors })", "return dragFeedback(effect) })"},
-		{
-			"if m, ok := d.extra[f.Format]; ok {\n",
-			"if m, ok := d.extra[f.Format]; ok {\n\t\t\t\tif m.Tymed == tymedStream && f.Tymed&tymedStream != 0 {\n\t\t\t\t\taddRef(m.Handle)\n\t\t\t\t\t*(*stgMedium)(native(medium)) = stgMedium{Tymed: tymedStream, Handle: m.Handle}\n\t\t\t\t\treturn sOK\n\t\t\t\t}\n\t\t\t\tif m.Tymed != tymedHGlobal {\n\t\t\t\t\treturn dvFormatEtc\n\t\t\t\t}\n",
-		},
-		{"f.Tymed&tymedHGlobal != 0 && d.extra[f.Format].Handle != 0", "f.Tymed&d.extra[f.Format].Tymed != 0 && d.extra[f.Format].Handle != 0"},
-		{"|| m.Tymed != tymedHGlobal {", "|| m.Tymed != tymedHGlobal && m.Tymed != tymedStream {"},
-		{
-			"if owned == 0 {\n",
-			"if owned == 0 && m.Tymed == tymedStream {\n\t\t\t\taddRef(m.Handle)\n\t\t\t\tm = stgMedium{Tymed: tymedStream, Handle: m.Handle}\n\t\t\t} else if owned == 0 {\n",
-		},
-		{
-			"if dragObjects[this].providers[f] != nil {\n",
-			"if m, ok := dragObjects[this].extra[f]; ok {\n\t\t\t\t\tformat.Tymed = m.Tymed\n\t\t\t\t}\n\t\t\t\tif dragObjects[this].providers[f] != nil {\n",
-		},
 	}},
 }
 

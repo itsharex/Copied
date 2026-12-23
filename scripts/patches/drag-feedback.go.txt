@@ -22,8 +22,8 @@ func dragFeedback(effect uintptr) uintptr {
 	}
 	cursor, _, _ := procLoadCursorW.Call(0, idcArrow)
 	if window := dragValue("DragWindow"); window != 0 && dragValue("IsShowingLayered") != 0 {
-		// The shell draws the picture dragged, and a badge on it:
-		// DDWM_SETCURSOR, with that of a copy.
+		// The app there has the shell draw what is dragged, with a badge on
+		// it: DDWM_SETCURSOR, with that of a copy.
 		procSendMessageW.Call(uintptr(window), 0x0402, 3, 0)
 	} else if dragOverApp() {
 		// OLE's own pointer of a copy.

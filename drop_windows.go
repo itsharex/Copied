@@ -33,11 +33,20 @@ var (
 	procGetWindow         = user32.NewProc("GetWindow")
 	procGetWindowLongPtrW = user32.NewProc("GetWindowLongPtrW")
 	procShowWindowAsync   = user32.NewProc("ShowWindowAsync")
+	procFindWindowExW     = user32.NewProc("FindWindowExW")
+	procRegisterClassExW  = user32.NewProc("RegisterClassExW")
+	procCreateWindowExW   = user32.NewProc("CreateWindowExW")
+	procDestroyWindow     = user32.NewProc("DestroyWindow")
+	procDefWindowProcW    = user32.NewProc("DefWindowProcW")
+	procSetWindowPos      = user32.NewProc("SetWindowPos")
+	procSetLayeredWindow  = user32.NewProc("SetLayeredWindowAttributes")
 
 	procGetApplicationUserModelID = kernel32.NewProc("GetApplicationUserModelId")
 
 	procDwmGetWindowAttribute = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmGetWindowAttribute")
-	procGetWindowProperties   = syscall.NewLazyDLL("shell32.dll").NewProc("SHGetPropertyStoreForWindow")
+	shell32DLL                = syscall.NewLazyDLL("shell32.dll")
+	procGetWindowProperties   = shell32DLL.NewProc("SHGetPropertyStoreForWindow")
+	procSHAppBarMessage       = shell32DLL.NewProc("SHAppBarMessage")
 	procPropVariantToString   = syscall.NewLazyDLL("propsys.dll").NewProc("PropVariantToString")
 
 	ole32DLL             = syscall.NewLazyDLL("ole32.dll")
@@ -133,18 +142,85 @@ func focusAt(target uintptr, p screenPoint) {
 	}
 }
 
+// windowClassEx is WNDCLASSEXW.
+type windowClassEx struct {
+	size, style                        uint32
+	proc                               uintptr
+	classExtra, windowExtra            int32
+	instance, icon, cursor, background uintptr
+	menu, name                         *uint16
+	smallIcon                          uintptr
+}
+
+var coverClass = sync.OnceValue(func() *uint16 {
+	name, _ := syscall.UTF16PtrFromString("CopiedTaskbarCover")
+	class := windowClassEx{proc: procDefWindowProcW.Addr(), name: name}
+	class.size = uint32(unsafe.Sizeof(class))
+	if atom, _, err := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&class))); atom == 0 {
+		log.Print("drag: registering a window class: ", err)
+	}
+	return name
+})
+
+// coverTaskbars puts a window too faint to see over each taskbar, and
+// returns the taskbars by it. Windows 11's taskbar draws a page that cannot
+// be dropped at the pointer of any drag it takes no part in; under a cover,
+// the drag does not come to it. Main thread only.
+func coverTaskbars() map[uintptr]uintptr {
+	covers := map[uintptr]uintptr{}
+	var data [48]byte // APPBARDATA
+	*(*uint32)(unsafe.Pointer(&data[0])) = uint32(len(data))
+	if state, _, _ := procSHAppBarMessage.Call(4, uintptr(unsafe.Pointer(&data[0]))); state&1 != 0 { // ABM_GETSTATE, ABS_AUTOHIDE
+		return covers // the pointer has to reach it to show it
+	}
+	for _, class := range []string{"Shell_TrayWnd", "Shell_SecondaryTrayWnd"} {
+		name, _ := syscall.UTF16PtrFromString(class)
+		var bar uintptr
+		for {
+			bar, _, _ = procFindWindowExW.Call(0, bar, uintptr(unsafe.Pointer(name)), 0)
+			if bar == 0 {
+				break
+			}
+			var r screenRect
+			procGetWindowRect.Call(bar, uintptr(unsafe.Pointer(&r)))
+			if windowAt(screenPoint{(r.left + r.right) / 2, (r.top + r.bottom) / 2}) != bar {
+				continue // hidden, or behind an app in full screen
+			}
+			// WS_EX_TOPMOST, _TOOLWINDOW, _LAYERED and _NOACTIVATE; WS_POPUP
+			cover, _, err := procCreateWindowExW.Call(0x08080088, uintptr(unsafe.Pointer(coverClass())), 0, 0x80000000,
+				uintptr(r.left), uintptr(r.top), uintptr(r.right-r.left), uintptr(r.bottom-r.top), 0, 0, 0, 0)
+			if cover == 0 {
+				log.Print("drag: covering the taskbar: ", err)
+				continue
+			}
+			procSetLayeredWindow.Call(cover, 0, 1, 2) // LWA_ALPHA; at 0 the pointer would pass through
+			raiseCover(cover)
+			covers[cover] = bar
+		}
+	}
+	return covers
+}
+
+// raiseCover shows a cover above the taskbar, from any thread.
+func raiseCover(cover uintptr) {
+	// HWND_TOPMOST; SWP_NOSIZE, _NOMOVE, _NOACTIVATE, _SHOWWINDOW and _ASYNCWINDOWPOS
+	procSetWindowPos.Call(cover, ^uintptr(0), 0, 0, 0, 0, 0x4053)
+}
+
 // raiseHovered brings an app to the front, minimized or not, as the pointer
 // rests on its button in the taskbar, until stopped: to drag clips into it.
-// Resting on shows the app's windows in turn.
+// Resting on shows the app's windows in turn. Start and stop it on the main
+// thread.
 func raiseHovered() (stop func()) {
 	done := make(chan struct{})
+	covers := coverTaskbars()
 	go func() {
 		runtime.LockOSThread() // for COM; the thread ends with the goroutine
 		if hr, _, _ := procCoInitializeEx.Call(0, 0); int32(hr) < 0 {
 			return
 		}
 		defer procCoUninitialize.Call()
-		var bar taskbar
+		bar := taskbar{covers: covers}
 		defer bar.close()
 		tick := time.NewTicker(hoverPoll)
 		defer tick.Stop()
@@ -183,7 +259,12 @@ func raiseHovered() (stop func()) {
 			}
 		}
 	}()
-	return sync.OnceFunc(func() { close(done) })
+	return sync.OnceFunc(func() {
+		close(done)
+		for cover := range covers {
+			procDestroyWindow.Call(cover)
+		}
+	})
 }
 
 func raiseWindow(h uintptr) {
@@ -198,8 +279,9 @@ func raiseWindow(h uintptr) {
 // taskbar finds the buttons of Windows 11's taskbar through UI Automation,
 // the only way it tells of them.
 type taskbar struct {
-	automation unsafe.Pointer // IUIAutomation
-	hwnd       uintptr        // the taskbar the buttons are of
+	covers     map[uintptr]uintptr // the taskbars, by the windows over them; not changed
+	automation unsafe.Pointer      // IUIAutomation
+	hwnd       uintptr             // the taskbar the buttons are of
 	loaded     time.Time
 	buttons    []taskbarButton
 }
@@ -216,11 +298,20 @@ func (b *taskbar) close() { comRelease(b.automation) }
 // buttonAt is the button at a point of the screen, or an empty one.
 func (b *taskbar) buttonAt(p screenPoint) taskbarButton {
 	h := windowAt(p)
-	switch windowClass(h) {
-	case "Shell_TrayWnd", "Shell_SecondaryTrayWnd":
-	default:
-		b.hwnd = 0
-		return taskbarButton{}
+	if bar, ok := b.covers[h]; ok {
+		h = bar
+	} else {
+		switch windowClass(h) {
+		case "Shell_TrayWnd", "Shell_SecondaryTrayWnd":
+			for cover, bar := range b.covers {
+				if bar == h {
+					raiseCover(cover) // the taskbar came above it
+				}
+			}
+		default:
+			b.hwnd = 0
+			return taskbarButton{}
+		}
 	}
 	if h != b.hwnd || time.Since(b.loaded) > barRefresh {
 		b.load(h)
