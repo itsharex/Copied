@@ -157,8 +157,9 @@
   "restoreClipboard": "恢复原内容",
   "passwordManagersSkipped": "密码管理器标记为隐藏的内容默认不记录",
   "preview": "预览",
-  "showPreview": "显示预览",
-  "hidePreview": "隐藏预览",
+  "fullPanel": "切换到完整面板",
+  "compactPanel": "切换到简洁面板",
+  "hidePreview": "收起预览",
   "pinPanel": "固定面板",
   "unpinPanel": "取消固定面板"
 }

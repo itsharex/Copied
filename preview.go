@@ -534,6 +534,21 @@ func (a *app) detail(c *ui.Context) (action func()) {
 					}
 				}
 			}
+			if a.listOnly() {
+				if a.peeking {
+					// The list beside it tells when, and where from.
+					button := ui.ButtonBase(c.Key("close-beside")).Size(24, 24).Shrink(0).Center().Radius(6).
+						Cursor(ui.CursorPointer).Label(tx.HidePreview()).Tooltip(tx.HidePreview())
+					if button.Hovered() {
+						button.Background(t.SurfaceHover)
+					}
+					button.Children(func() { ui.Icon(c, iconClose).FontSize(12).TextColor(t.TextMuted) })
+					if button.Clicked() {
+						action = a.closeBeside
+					}
+				}
+				return
+			}
 			when := ago(clip.UsedAt, c.Locale())
 			if clip.Source != "" {
 				when = clip.Source + " · " + when
@@ -594,7 +609,7 @@ func (a *app) detail(c *ui.Context) (action func()) {
 				action = func() { a.copyOnly(i) }
 			}
 			ui.Spacer(c)
-			if dialogButton(c, "detail-groups", tx.AddToGroups(), false).Clicked() {
+			if !a.listOnly() && dialogButton(c, "detail-groups", tx.AddToGroups(), false).Clicked() {
 				action = func() { a.openClipGroups(i) }
 			}
 			deleteLabel := tx.Delete()

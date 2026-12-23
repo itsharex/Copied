@@ -57,7 +57,7 @@ func (a *app) filters(c *ui.Context) {
 	now := c.Now()
 	labels := filterLabelsFor(c.Locale())
 	sel := ui.SelectBaseOpen(c.Key(headerMenuKey{a.searchSession, "type"}), &a.filter, &a.typeMenuOpen)
-	alone := a.listAlone(c)
+	alone := a.listOnly()
 	width := float32(118)
 	if alone {
 		width = 48 // the icons alone

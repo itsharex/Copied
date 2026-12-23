@@ -119,12 +119,14 @@ type app struct {
 	panelCenter panelCenter    // where it is in the middle of the display meanwhile
 
 	panelNarrow bool    // the panel has the width of the list alone
-	panelShift  int     // how far it moved left to make room for the preview
+	previewLeft bool    // the preview shows at the left of the list alone, not its right
 	peeking     bool    // Space shows the preview beside the list alone
 	dragged     []int64 // the clips being dragged into another app
 	dragRead    bool    // an app read what is dragged
 	stopRaising func()  // ends raising the apps the drag rests on
 	aside       bool    // the pinned panel hides only to come back
+
+	listAt mygo.Rectangle // where the list alone is, with the preview beside it or not
 
 	stack     []int64          // clips to paste in turn, first to last
 	stackKeys string           // the stack accelerator currently registered
@@ -398,7 +400,7 @@ func (a *app) show() {
 	a.target = target
 	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
 	a.peeking = false
-	a.panelNarrow, a.panelShift = a.wantsNarrow(), 0
+	a.panelNarrow = a.wantsNarrow()
 	bounds := a.panelBounds(d.WorkArea)
 	a.panel.SetSize(bounds.Width, bounds.Height)
 	a.panel.SetPosition(bounds.X, bounds.Y)

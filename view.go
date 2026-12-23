@@ -228,9 +228,13 @@ func (a *app) view(c *ui.Context) {
 	}
 	a.dragPanel(c, body, t)
 	body.Children(func() {
-		a.header(c)
-		a.content(c)
-		a.footer(c)
+		if a.listOnly() {
+			a.listPanel(c)
+		} else {
+			a.header(c)
+			a.content(c)
+			a.footer(c)
+		}
 		a.settingsDialog(c)
 		a.groupDialog(c)
 		a.deleteDialog(c)
@@ -245,7 +249,7 @@ func (a *app) view(c *ui.Context) {
 func (a *app) header(c *ui.Context) {
 	t := c.Theme()
 	tx := locales.In(c.Locale())
-	width, _ := c.Size()
+	width := a.columnWidth(c)
 	brandWidth := float32(98)
 	if width < 960 {
 		brandWidth = 24
@@ -318,7 +322,7 @@ func (a *app) header(c *ui.Context) {
 				return
 			}
 			placeholder := tx.SearchHistory()
-			if a.listAlone(c) {
+			if a.listOnly() {
 				placeholder = tx.Search()
 			}
 			input := ui.TextInputBase(c.Key(searchInputKey(a.searchSession)), &a.query).Bind(&a.input).Grow(1).FontSize(13).
@@ -378,7 +382,7 @@ func (a *app) content(c *ui.Context) {
 		if act := a.list(c); act != nil {
 			action = act
 		}
-		if !a.listAlone(c) {
+		if !a.listOnly() {
 			if act := a.detail(c); act != nil {
 				action = act
 			}
@@ -669,7 +673,7 @@ func keycap(c *ui.Context, key string) {
 func (a *app) footer(c *ui.Context) {
 	t := c.Theme()
 	tx := locales.In(c.Locale())
-	width, _ := c.Size()
+	width := a.columnWidth(c)
 	cmd := cmdCap()
 	hints := []struct {
 		keys  []string
@@ -683,9 +687,7 @@ func (a *app) footer(c *ui.Context) {
 		{[]string{cmd, "⌫"}, tx.Delete()},
 		{[]string{"esc"}, tx.Close()},
 	}
-	if a.listOnly() && !a.peeking {
-		hints[2].keys, hints[2].label = []string{"space"}, tx.Preview()
-	} else if a.choosingImage() {
+	if a.choosingImage() {
 		hints[2].keys, hints[2].label = []string{"space"}, tx.ViewImage()
 	}
 	hint := func(keys []string, label string) {
@@ -697,7 +699,7 @@ func (a *app) footer(c *ui.Context) {
 		})
 	}
 	ui.Row(c).Padding(0, 22, 16, 22).Gap(18).AlignItems(ui.Center).Children(func() {
-		editing, alone := a.editing(), a.listAlone(c)
+		editing, alone := a.editing(), a.listOnly()
 		if editing {
 			hint([]string{"esc"}, tx.Done())
 		} else if alone {

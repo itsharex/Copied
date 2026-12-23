@@ -13,7 +13,7 @@ var sourceCloseIcon = svg(`<path d="m6 6 12 12M18 6 6 18"/>`)
 // sourceFilter is a token inside the search field, before its text input.
 func (a *app) sourceFilter(c *ui.Context, t *ui.Theme) ui.Element {
 	tx := locales.In(c.Locale())
-	width, _ := c.Size()
+	width := a.columnWidth(c)
 	if !a.sourceMenuOpen {
 		a.sourceSearch.CancelFocus(c)
 	}
@@ -73,7 +73,8 @@ func (a *app) sourcePicker(c *ui.Context, t *ui.Theme, token ui.Element) {
 		*ui.Local(cb.Input, "highlight", func() int { return -1 }) = 0
 		a.sourceOpenPending = false
 	}
-	width, height := c.Size()
+	width := a.columnWidth(c)
+	_, height := c.Size()
 	cb.Popup(func(panel ui.Element) {
 		panel.Key(headerMenuKey{a.searchSession, "source-popup"})
 		popupSurface(c, panel).AttachTo(token, ui.AnchorBottomStart, ui.AnchorTopStart).

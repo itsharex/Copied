@@ -157,7 +157,8 @@
   "restoreClipboard": "Restore previous",
   "passwordManagersSkipped": "Items password managers mark as hidden are never recorded",
   "preview": "Preview",
-  "showPreview": "Show preview",
+  "fullPanel": "Switch to full panel",
+  "compactPanel": "Switch to compact panel",
   "hidePreview": "Hide preview",
   "pinPanel": "Pin panel",
   "unpinPanel": "Unpin panel"

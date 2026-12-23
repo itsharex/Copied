@@ -1604,14 +1604,24 @@ func (msgs Messages) Preview() string {
 	return Catalog.Format(msgs.locale, "preview", nil)
 }
 
-// ShowPreview says "Show preview"
+// FullPanel says "Switch to full panel"
 // in the language the app shows.
-func ShowPreview() string { return In(i18n.Locale()).ShowPreview() }
+func FullPanel() string { return In(i18n.Locale()).FullPanel() }
 
-// ShowPreview says "Show preview"
+// FullPanel says "Switch to full panel"
 // in the language of msgs.
-func (msgs Messages) ShowPreview() string {
-	return Catalog.Format(msgs.locale, "showPreview", nil)
+func (msgs Messages) FullPanel() string {
+	return Catalog.Format(msgs.locale, "fullPanel", nil)
+}
+
+// CompactPanel says "Switch to compact panel"
+// in the language the app shows.
+func CompactPanel() string { return In(i18n.Locale()).CompactPanel() }
+
+// CompactPanel says "Switch to compact panel"
+// in the language of msgs.
+func (msgs Messages) CompactPanel() string {
+	return Catalog.Format(msgs.locale, "compactPanel", nil)
 }
 
 // HidePreview says "Hide preview"

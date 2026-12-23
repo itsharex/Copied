@@ -11,11 +11,22 @@ import (
 // preview beside it.
 const layoutList = "list"
 
-// listPanelWidth is the width of the panel with the list alone, in DIPs: the
-// list and the space at its sides.
-const listPanelWidth = listWidth + 2*22
+const (
+	// listPanelWidth is the width of the panel with the list alone, in DIPs:
+	// the list and the space at its sides.
+	listPanelWidth = listWidth + 2*22
+	// besideWidth is what the preview shown beside it adds.
+	besideWidth = 460
+)
 
 var iconLayout = svg(`<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M13 4v16"/>`)
+
+// panelPlace is where a panel was dragged to on its display: from -1, at the
+// left or the top, through 0, centered, to 1.
+type panelPlace struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
 
 func (a *app) listOnly() bool { return a.settings.Layout == layoutList }
 
@@ -25,85 +36,170 @@ func (a *app) wantsNarrow() bool {
 	return a.listOnly() && !a.peeking && !a.settingsOpen && !a.preview.viewing && !a.editing()
 }
 
-// listAlone reports whether the panel, as wide as it is in the frame being
-// built, shows the list alone.
-func (a *app) listAlone(c *ui.Context) bool {
+// columnWidth is the width of the header, the list and the footer: the
+// panel's, but for the preview shown beside the list alone.
+func (a *app) columnWidth(c *ui.Context) float32 {
 	width, _ := c.Size()
-	return a.listOnly() && width < listPanelWidth+40
-}
-
-// panelSize is the size of the panel on a display with a work area.
-func panelSize(area mygo.Rectangle, narrow bool) (width, height int) {
-	width = panelWidth
-	if narrow {
-		width = listPanelWidth
+	if a.listOnly() {
+		return min(width, listPanelWidth)
 	}
-	return min(width, area.Width-2*panelMargin), min(panelHeight, area.Height-2*panelMargin)
+	return width
 }
 
 // panelBounds is where the panel shows on a display with a work area:
-// centered, or where it was dragged to.
+// centered, or where it was dragged to. The list alone has a place of its
+// own, first at the right edge.
 func (a *app) panelBounds(area mygo.Rectangle) mygo.Rectangle {
-	width, height := panelSize(area, a.panelNarrow)
-	return mygo.Rectangle{
-		X:      placeAt(area.X, area.Width, width, a.settings.PanelX),
-		Y:      placeAt(area.Y, area.Height, height, a.settings.PanelY),
-		Width:  width,
-		Height: height,
+	width, height := panelWidth, min(panelHeight, area.Height-2*panelMargin)
+	if a.listOnly() {
+		width = listPanelWidth
 	}
+	width = min(width, area.Width-2*panelMargin)
+	at := mygo.Rectangle{Width: width, Height: height}
+	if !a.listOnly() {
+		at.X = placeAt(area.X, area.Width, width, a.settings.PanelX)
+		at.Y = placeAt(area.Y, area.Height, height, a.settings.PanelY)
+		return at
+	}
+	if place := a.settings.ListPlace; place != nil {
+		at.X = placeAt(area.X, area.Width, width, place.X)
+		at.Y = placeAt(area.Y, area.Height, height, place.Y)
+	} else {
+		at.X = area.X + area.Width - panelMargin - width
+		at.Y = placeAt(area.Y, area.Height, height, 0)
+	}
+	a.listAt = at
+	return a.besideList(area)
 }
 
-// toggleLayout shows the preview beside the list, or the list alone.
+// besideList is the bounds of the panel around the list alone, with room for
+// the preview at its side unless the panel is narrow: at its left, or at its
+// right where only that has the room. The list stays in place when either
+// has.
+func (a *app) besideList(area mygo.Rectangle) mygo.Rectangle {
+	at := a.listAt
+	if a.panelNarrow {
+		return at
+	}
+	at.Width = min(a.listAt.Width+besideWidth, area.Width-2*panelMargin)
+	extra := at.Width - a.listAt.Width
+	left, right := a.listAt.X-area.X, area.X+area.Width-a.listAt.X-a.listAt.Width
+	if a.previewLeft = left >= extra || left >= right; a.previewLeft {
+		at.X -= extra
+	}
+	at.X = max(area.X, min(at.X, area.X+area.Width-at.Width))
+	return at
+}
+
+// listWithin is where the list alone is within the panel's bounds.
+func (a *app) listWithin(at mygo.Rectangle) mygo.Rectangle {
+	if a.panelNarrow {
+		return at
+	}
+	width := min(listPanelWidth, at.Width)
+	if a.previewLeft {
+		at.X += at.Width - width
+	}
+	at.Width = width
+	return at
+}
+
+// toggleLayout goes to the panel with the list alone, at the right edge of
+// the display, or back to the one with the preview, where that was.
 func (a *app) toggleLayout() {
-	if a.listOnly() {
-		a.settings.Layout = ""
-	} else {
-		a.settings.Layout = layoutList
+	change := func() {
+		if a.listOnly() {
+			a.settings.Layout = ""
+		} else {
+			a.settings.Layout, a.settings.ListPlace = layoutList, nil
+		}
+		a.saveSettings()
+		a.peeking = false
+		a.panelNarrow = a.wantsNarrow()
+		if !a.editing() {
+			a.input.Focus()
+		}
 	}
-	a.saveSettings()
-	a.peeking = false
-	a.panelNarrow, a.panelShift = a.wantsNarrow(), 0
-	if panel := a.panel; panel != nil {
-		panel.Update(func() {
-			if a.panel == panel && !panel.IsDestroyed() {
-				panel.SetBounds(a.panelBounds(mygo.Screen.DisplayMatching(panel.Bounds()).WorkArea))
-			}
-		})
+	panel := a.panel
+	if panel == nil {
+		change()
+		return
 	}
+	// Once this frame is built, so that none mixes the two.
+	panel.Update(func() {
+		if a.panel == panel && !panel.IsDestroyed() {
+			area := mygo.Screen.DisplayMatching(panel.Bounds()).WorkArea
+			change()
+			panel.SetBounds(a.panelBounds(area))
+		}
+	})
 }
 
 // syncPanelWidth widens or narrows the panel, once the frame is built, as
 // what it shows needs.
 func (a *app) syncPanelWidth() {
-	narrow := a.wantsNarrow()
-	if narrow == a.panelNarrow {
-		return
-	}
-	a.panelNarrow = narrow
-	if panel := a.panel; panel != nil {
+	if panel := a.panel; panel != nil && a.wantsNarrow() != a.panelNarrow {
 		panel.Update(func() { a.fitPanel(panel) })
 	}
 }
 
-// fitPanel gives the panel its width. The list stays in place, unless the
-// display has no room beside it: the panel then moves aside, and back as it
-// narrows again.
 func (a *app) fitPanel(panel *mygo.Window) {
-	if a.panel != panel || panel.IsDestroyed() || !panel.IsVisible() {
+	narrow := a.wantsNarrow()
+	if a.panel != panel || panel.IsDestroyed() || narrow == a.panelNarrow {
 		return
 	}
-	bounds := panel.Bounds()
-	area := mygo.Screen.DisplayMatching(bounds).WorkArea
-	x := bounds.X
-	bounds.Width, _ = panelSize(area, a.panelNarrow)
-	if a.panelNarrow {
-		bounds.X = max(area.X, min(x+a.panelShift, area.X+area.Width-bounds.Width))
-		a.panelShift = 0
-	} else {
-		bounds.X = max(area.X+panelMargin, min(x, area.X+area.Width-panelMargin-bounds.Width))
-		a.panelShift = x - bounds.X
+	a.panelNarrow = narrow
+	if panel.IsVisible() {
+		panel.SetBounds(a.besideList(mygo.Screen.DisplayMatching(a.listAt).WorkArea))
 	}
-	panel.SetBounds(bounds)
+}
+
+// listPanel is the panel with the list alone. The preview slides out at its
+// side while the panel is wide, and leaves the rest as it is.
+func (a *app) listPanel(c *ui.Context) {
+	width, _ := c.Size()
+	var action func()
+	preview := func() {
+		slide := float32(24)
+		beside := ui.Row(c.Key("beside-list")).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Stretch)
+		if a.previewLeft {
+			beside.Padding(18, 0, 16, 22)
+		} else {
+			beside.Padding(18, 22, 16, 0)
+			slide = -slide
+		}
+		beside.Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{X: slide, Opacity: 0}})
+		beside.Children(func() { action = a.detail(c) })
+	}
+	wide := width > listPanelWidth+40
+	ui.Row(c.Key("list-panel")).Grow(1).Basis(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+		if wide && a.previewLeft {
+			preview()
+		}
+		ui.Column(c.Key("list-column")).Width(a.columnWidth(c)).Shrink(0).Children(func() {
+			a.header(c)
+			a.content(c)
+			a.footer(c)
+		})
+		if wide && !a.previewLeft {
+			preview()
+		}
+	})
+	if action != nil {
+		action()
+	}
+}
+
+// closeBeside puts the preview beside the list alone away.
+func (a *app) closeBeside() {
+	if a.editing() {
+		a.finishEdit()
+		if a.editing() {
+			return // saving failed
+		}
+	}
+	a.peeking = false
+	a.input.Focus()
 }
 
 // takesSpace reports whether Space, with nothing searched for, shows more of
@@ -126,12 +222,12 @@ func (a *app) openWithSpace() {
 // layout.
 func (a *app) panelTools(c *ui.Context) {
 	tx := locales.In(c.Locale())
-	pin, layout := tx.PinPanel(), tx.HidePreview()
+	pin, layout := tx.PinPanel(), tx.CompactPanel()
 	if a.settings.PanelPinned {
 		pin = tx.UnpinPanel()
 	}
 	if a.listOnly() {
-		layout = tx.ShowPreview()
+		layout = tx.FullPanel()
 	}
 	ui.Row(c).Shrink(0).Gap(2).AlignItems(ui.Center).Children(func() {
 		if panelTool(c, "pin-panel", iconPushpin, pin, a.settings.PanelPinned).Clicked() {
@@ -139,9 +235,6 @@ func (a *app) panelTools(c *ui.Context) {
 		}
 		if panelTool(c, "panel-layout", iconLayout, layout, false).Clicked() {
 			a.toggleLayout()
-			if !a.editing() {
-				a.input.Focus()
-			}
 		}
 	})
 }
@@ -174,7 +267,14 @@ func (a *app) listHints(c *ui.Context, hint func(keys []string, label string)) {
 		paste, escape = tx.PasteAll(), tx.ClearSelection()
 	}
 	hint([]string{"↵"}, paste)
-	hint([]string{"space"}, tx.Preview())
+	if !a.peeking {
+		hint([]string{"space"}, tx.Preview())
+	} else {
+		escape = tx.HidePreview()
+		if a.choosingImage() {
+			hint([]string{"space"}, tx.ViewImage())
+		}
+	}
 	if len(a.stack) == 0 { // its status takes the room
 		hint([]string{"esc"}, escape)
 	}

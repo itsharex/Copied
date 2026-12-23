@@ -1,0 +1,79 @@
+//go:build windows && (amd64 || arm64)
+
+package windows
+
+import (
+	"os"
+	"syscall"
+	"unsafe"
+)
+
+// Copied pastes what is dropped on an app that takes no drops, and brings an
+// app to the front over its button in the taskbar, so a drag never says that
+// it cannot be dropped.
+
+var procDragAncestor = user32.NewProc("GetAncestor")
+
+// dragFeedback shows the pointer of a drag, for IDropSource::GiveFeedback:
+// where nothing takes it, as where it is copied.
+func dragFeedback(effect uintptr) uintptr {
+	if uint32(effect)&(dropEffectCopy|dropEffectMove|dropEffectLink) != 0 {
+		return dragDefaultCursors
+	}
+	cursor, _, _ := procLoadCursorW.Call(0, idcArrow)
+	if window := dragValue("DragWindow"); window != 0 && dragValue("IsShowingLayered") != 0 {
+		// The shell draws the picture dragged, and a badge on it:
+		// DDWM_SETCURSOR, with that of a copy.
+		procSendMessageW.Call(uintptr(window), 0x0402, 3, 0)
+	} else if dragOverApp() {
+		// OLE's own pointer of a copy.
+		if copying, _, _ := procLoadCursorW.Call(ole32.Handle(), 3); copying != 0 {
+			cursor = copying
+		}
+	}
+	procSetCursor.Call(cursor)
+	return sOK
+}
+
+// dragValue is a number the shell's drag helper keeps with the data dragged.
+func dragValue(name string) uint32 {
+	format := uint16(registerClipboardFormat(name))
+	for _, d := range dragObjects {
+		m, ok := d.extra[format]
+		if d.clipboard || !ok || m.Tymed != tymedHGlobal {
+			continue
+		}
+		p, _, _ := procGlobalLock.Call(m.Handle)
+		if p == 0 {
+			continue
+		}
+		value := *(*uint32)(native(p))
+		procGlobalUnlock.Call(m.Handle)
+		return value
+	}
+	return 0
+}
+
+// dragOverApp reports whether the pointer is over a window of another app,
+// rather than the desktop or the taskbar.
+func dragOverApp() bool {
+	var p point
+	procGetCursorPos.Call(uintptr(unsafe.Pointer(&p)))
+	// A POINT is passed by value, in one register.
+	h, _, _ := procWindowFromPoint.Call(uintptr(uint32(p.X)) | uintptr(uint32(p.Y))<<32)
+	if root, _, _ := procDragAncestor.Call(h, 2); root != 0 { // GA_ROOT
+		h = root
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(h, uintptr(unsafe.Pointer(&pid)))
+	if pid == 0 || int(pid) == os.Getpid() {
+		return false
+	}
+	var name [64]uint16
+	procGetClassNameW.Call(h, uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)))
+	switch syscall.UTF16ToString(name[:]) {
+	case "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW":
+		return false
+	}
+	return true
+}

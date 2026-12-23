@@ -153,13 +153,17 @@ func (a *app) endPanelDrag() {
 // panelDropped keeps where a drag left the panel for the next time it shows.
 func (a *app) panelDropped(at mygo.Rectangle) {
 	a.panelCenter = panelCenter{}
-	area := mygo.Screen.DisplayMatching(at).WorkArea
-	if a.listOnly() && !a.panelNarrow { // keep the place it narrows to
-		at.X += a.panelShift
-		at.Width, _ = panelSize(area, true)
+	if a.listOnly() {
+		at = a.listWithin(at)
+		a.listAt = at
 	}
-	a.settings.PanelX = placeOf(area.X, area.Width, at.Width, at.X)
-	a.settings.PanelY = placeOf(area.Y, area.Height, at.Height, at.Y)
+	area := mygo.Screen.DisplayMatching(at).WorkArea
+	place := panelPlace{placeOf(area.X, area.Width, at.Width, at.X), placeOf(area.Y, area.Height, at.Height, at.Y)}
+	if a.listOnly() {
+		a.settings.ListPlace = &place
+	} else {
+		a.settings.PanelX, a.settings.PanelY = place.X, place.Y
+	}
 	a.saveSettings()
 	if !a.editing() {
 		a.input.Focus() // the press took it from the search field

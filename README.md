@@ -60,7 +60,7 @@ curl -fsSL https://github.com/oneCatZz/Copied/releases/latest/download/install.s
 | `Shift+Enter` | 粘贴为纯文本 |
 | `⌘Enter` | 仅复制 |
 | `⌘1` ~ `⌘9` | 粘贴第 1 ~ 9 条 |
-| `Space` | 查看大图 |
+| `Space` | 查看大图；简洁面板中展开预览 |
 | `Tab` | 切换分组 |
 | `⌘P` | 添加到分组 |
 | `⌘⇧A` 或 `@` | 选择来源应用 |
