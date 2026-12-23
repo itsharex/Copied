@@ -122,6 +122,8 @@ type app struct {
 	panelShift  int     // how far it moved left to make room for the preview
 	peeking     bool    // Space shows the preview beside the list alone
 	dragged     []int64 // the clips being dragged into another app
+	dragRead    bool    // an app read what is dragged
+	stopRaising func()  // ends raising the apps the drag rests on
 	aside       bool    // the pinned panel hides only to come back
 
 	stack     []int64          // clips to paste in turn, first to last

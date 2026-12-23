@@ -113,6 +113,7 @@ const pasteGap = 150 * time.Millisecond
 
 type pasteRequest struct {
 	target uintptr
+	focus  func()  // when set, gives the keyboard to a place in the target first
 	ids    []int64 // the clips to paste, whose files are looked for first
 	writes []func() bool
 	panel  *mygo.Window // when set, the panel hides after the first successful write, unless pinned
@@ -172,6 +173,9 @@ func (a *app) runPaste(p pasteRequest) {
 			break
 		}
 		if ok {
+			if !started && p.focus != nil {
+				p.focus()
+			}
 			started = true
 			pasteInto(p.target)
 			time.Sleep(pasteGap)

@@ -112,12 +112,12 @@ func (a *app) takesSpace() bool {
 	return a.listOnly() && len(a.clips) > 0 || a.choosingImage()
 }
 
-// openWithSpace shows the chosen picture over the whole panel or, with the
-// list alone, the preview beside it until the next Space.
+// openWithSpace shows the preview beside the list alone, until Escape, and
+// the chosen picture over the whole panel where the preview shows already.
 func (a *app) openWithSpace() {
-	if a.listOnly() {
-		a.peeking = !a.peeking
-	} else {
+	if a.listOnly() && !a.peeking {
+		a.peeking = true
+	} else if a.choosingImage() {
 		a.preview.viewing = true
 	}
 }
@@ -149,14 +149,15 @@ func (a *app) panelTools(c *ui.Context) {
 // panelTool is one of them, in the accent while what it does is on.
 func panelTool(c *ui.Context, key string, icon *ui.SVG, label string, on bool) ui.Element {
 	t := c.Theme()
-	button := ui.ButtonBase(c.Key(key)).Size(28, 28).Shrink(0).Center().Radius(8).
+	// Not a button that takes the focus: Space would press it again.
+	button := ui.Row(c.Key(key)).Size(28, 28).Shrink(0).Center().Radius(8).
 		Cursor(ui.CursorPointer).Label(label).Tooltip(label)
 	ink := t.TextMuted
 	switch {
 	case on:
 		button.Background(t.Accent.Alpha(0.12))
 		ink = t.Accent
-	case button.Hovered() || button.FocusVisible():
+	case button.Hovered():
 		button.Background(t.SurfaceHover)
 		ink = t.Text
 	}

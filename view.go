@@ -683,7 +683,7 @@ func (a *app) footer(c *ui.Context) {
 		{[]string{cmd, "⌫"}, tx.Delete()},
 		{[]string{"esc"}, tx.Close()},
 	}
-	if a.listOnly() {
+	if a.listOnly() && !a.peeking {
 		hints[2].keys, hints[2].label = []string{"space"}, tx.Preview()
 	} else if a.choosingImage() {
 		hints[2].keys, hints[2].label = []string{"space"}, tx.ViewImage()
