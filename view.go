@@ -242,7 +242,7 @@ func (a *app) view(c *ui.Context) {
 		a.imageViewer(c)
 	})
 	a.scrollTo = false
-	a.syncPanelWidth()
+	a.syncPanelWidth(c)
 }
 
 // header gives groups their own row, above the search and its filters.

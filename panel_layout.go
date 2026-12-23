@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"copied/locales"
 
 	"github.com/egoist/mygo"
@@ -17,6 +19,11 @@ const (
 	listPanelWidth = listWidth + 2*22
 	// besideWidth is what the preview shown beside it adds.
 	besideWidth = 460
+	// besideSlide is how far that preview slides, out from the list in
+	// besideOpens and back in besideCloses.
+	besideSlide  = 72
+	besideOpens  = 280 * time.Millisecond
+	besideCloses = 160 * time.Millisecond
 )
 
 var iconLayout = svg(`<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M13 4v16"/>`)
@@ -136,8 +143,12 @@ func (a *app) toggleLayout() {
 }
 
 // syncPanelWidth widens or narrows the panel, once the frame is built, as
-// what it shows needs.
-func (a *app) syncPanelWidth() {
+// what it shows needs. It narrows once the preview slid back.
+func (a *app) syncPanelWidth(c *ui.Context) {
+	if a.wantsNarrow() && a.beside > 0 {
+		c.Invalidate() // a button pressed in this frame may have closed it
+		return
+	}
 	if panel := a.panel; panel != nil && a.wantsNarrow() != a.panelNarrow {
 		panel.Update(func() { a.fitPanel(panel) })
 	}
@@ -154,13 +165,45 @@ func (a *app) fitPanel(panel *mygo.Window) {
 	}
 }
 
-// listPanel is the panel with the list alone. The preview slides out at its
-// side while the panel is wide, and leaves the rest as it is.
+// moveBeside moves the preview beside the list alone on, out or back, and
+// draws frames until it is there. It keeps its own time: a Transition does
+// not play in the frame that resizes the window, where the preview appears.
+func (a *app) moveBeside(c *ui.Context, wide bool) {
+	goal := float32(1)
+	if a.wantsNarrow() {
+		goal = 0
+	}
+	if !wide {
+		a.beside, goal = 0, 0
+	} else if c.Preferences().ReduceMotion {
+		a.beside = goal
+	}
+	if a.beside == goal {
+		a.besideTick = time.Time{}
+		return
+	}
+	now := c.Now()
+	if !a.besideTick.IsZero() { // else this frame starts it
+		since := float32(now.Sub(a.besideTick))
+		if goal == 1 {
+			a.beside = min(a.beside+since/float32(besideOpens), 1)
+		} else {
+			a.beside = max(a.beside-since/float32(besideCloses), 0)
+		}
+	}
+	a.besideTick = now
+	c.Invalidate()
+}
+
+// listPanel is the panel with the list alone. The preview slides out from
+// its side while the panel is wide, and leaves the rest as it is.
 func (a *app) listPanel(c *ui.Context) {
 	width, _ := c.Size()
+	wide := width > listPanelWidth+40
+	a.moveBeside(c, wide)
 	var action func()
 	preview := func() {
-		slide := float32(24)
+		slide := float32(besideSlide)
 		beside := ui.Row(c.Key("beside-list")).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Stretch)
 		if a.previewLeft {
 			beside.Padding(18, 0, 16, 22)
@@ -168,10 +211,16 @@ func (a *app) listPanel(c *ui.Context) {
 			beside.Padding(18, 22, 16, 0)
 			slide = -slide
 		}
-		beside.Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{X: slide, Opacity: 0}})
-		beside.Children(func() { action = a.detail(c) })
+		beside.Children(func() {
+			card := ui.Row(c).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Stretch)
+			if a.beside < 1 {
+				beside.Clip() // it comes from behind the list's edge
+				rest := (1 - a.beside) * (1 - a.beside) * (1 - a.beside)
+				card.Translate(rest*slide, 0).Opacity(1 - rest)
+			}
+			card.Children(func() { action = a.detail(c) })
+		})
 	}
-	wide := width > listPanelWidth+40
 	ui.Row(c.Key("list-panel")).Grow(1).Basis(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 		if wide && a.previewLeft {
 			preview()

@@ -535,7 +535,7 @@ func (a *app) detail(c *ui.Context) (action func()) {
 				}
 			}
 			if a.listOnly() {
-				if a.peeking {
+				if a.peeking || a.wantsNarrow() { // also as it slides back
 					// The list beside it tells when, and where from.
 					button := ui.ButtonBase(c.Key("close-beside")).Size(24, 24).Shrink(0).Center().Radius(6).
 						Cursor(ui.CursorPointer).Label(tx.HidePreview()).Tooltip(tx.HidePreview())

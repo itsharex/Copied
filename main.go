@@ -121,12 +121,14 @@ type app struct {
 	panelNarrow bool    // the panel has the width of the list alone
 	previewLeft bool    // the preview shows at the left of the list alone, not its right
 	peeking     bool    // Space shows the preview beside the list alone
+	beside      float32 // how far that preview is out, from 0 to 1
 	dragged     []int64 // the clips being dragged into another app
 	dragRead    bool    // an app read what is dragged
 	stopRaising func()  // ends raising the apps the drag rests on
 	aside       bool    // the pinned panel hides only to come back
 
-	listAt mygo.Rectangle // where the list alone is, with the preview beside it or not
+	listAt     mygo.Rectangle // where the list alone is, with the preview beside it or not
+	besideTick time.Time      // the last frame the preview beside it moved in; zero at rest
 
 	stack     []int64          // clips to paste in turn, first to last
 	stackKeys string           // the stack accelerator currently registered
