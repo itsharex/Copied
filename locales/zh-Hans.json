@@ -155,5 +155,10 @@
   "afterPasteHint": "从面板粘贴后，剪贴板会还原为粘贴前的内容",
   "keepPasted": "保留粘贴的内容",
   "restoreClipboard": "恢复原内容",
-  "passwordManagersSkipped": "密码管理器标记为隐藏的内容默认不记录"
+  "passwordManagersSkipped": "密码管理器标记为隐藏的内容默认不记录",
+  "preview": "预览",
+  "showPreview": "显示预览",
+  "hidePreview": "隐藏预览",
+  "pinPanel": "固定面板",
+  "unpinPanel": "取消固定面板"
 }

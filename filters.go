@@ -57,7 +57,12 @@ func (a *app) filters(c *ui.Context) {
 	now := c.Now()
 	labels := filterLabelsFor(c.Locale())
 	sel := ui.SelectBaseOpen(c.Key(headerMenuKey{a.searchSession, "type"}), &a.filter, &a.typeMenuOpen)
-	trigger := sel.Trigger.Row().Width(118).Height(34).Shrink(0).PaddingX(8).Gap(5).
+	alone := a.listAlone(c)
+	width := float32(118)
+	if alone {
+		width = 48 // the icons alone
+	}
+	trigger := sel.Trigger.Row().Width(width).Height(34).Shrink(0).PaddingX(8).Gap(5).
 		AlignItems(ui.Center).Radius(10).Border(1, t.Border).Background(t.Surface).
 		Cursor(ui.CursorPointer).Label(tx.ClipboardTypes()).Value(labels[a.filter]).
 		HandleInput(a.typeGridInput).ObserveInput(a.typeGridObserve).
@@ -70,7 +75,9 @@ func (a *app) filters(c *ui.Context) {
 	}
 	trigger.Children(func() {
 		ui.Icon(c, filterIcon(a.filter)).FontSize(14).Shrink(0).TextColor(filterColor(a.filter, t))
-		ui.Text(c, tx.TypeFilter(labels[a.filter])).FontSize(11.5).FontWeight(550).TextColor(t.Text).SingleLine().Grow(1)
+		if !alone {
+			ui.Text(c, tx.TypeFilter(labels[a.filter])).FontSize(11.5).FontWeight(550).TextColor(t.Text).SingleLine().Grow(1)
+		}
 		ui.Icon(c, iconChevron).FontSize(10).Shrink(0).TextColor(t.TextMuted)
 	})
 	if a.typeMovePending {

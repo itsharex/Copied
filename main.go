@@ -118,6 +118,12 @@ type app struct {
 	panelTo     mygo.Rectangle // where the drag last moved it, unless the system does
 	panelCenter panelCenter    // where it is in the middle of the display meanwhile
 
+	panelNarrow bool    // the panel has the width of the list alone
+	panelShift  int     // how far it moved left to make room for the preview
+	peeking     bool    // Space shows the preview beside the list alone
+	dragged     []int64 // the clips being dragged into another app
+	aside       bool    // the pinned panel hides only to come back
+
 	stack     []int64          // clips to paste in turn, first to last
 	stackKeys string           // the stack accelerator currently registered
 	shortcuts shortcutRegistry // nil uses the native global shortcut registry
@@ -245,7 +251,7 @@ func (a *app) paste(i int, plain bool) {
 	if i < 0 || i >= len(a.clips) {
 		return
 	}
-	target := a.target
+	target := a.pasteTarget()
 	var writes []func() bool
 	ids := a.batchIDs(i)
 	if ids != nil {
@@ -268,14 +274,14 @@ func (a *app) copyForPaste(id int64, kind Kind, target uintptr, plain bool) bool
 	return a.copyClip(id, plain)
 }
 
-// copyOnly copies a clip and hides the panel, to paste by hand.
+// copyOnly copies a clip and hides the panel, unless pinned, to paste by hand.
 func (a *app) copyOnly(i int) {
 	if ids := a.fileClips(i); ids != nil {
 		a.copyFilesOnly(ids)
 		return
 	}
 	if a.copy(i, false) {
-		a.panel.Hide()
+		a.clipsUsed()
 	}
 }
 
@@ -361,7 +367,7 @@ func (a *app) watch() {
 		}
 		mygo.RunOnMain(func() {
 			if a.panel != nil && a.panel.IsVisible() {
-				a.panel.Update(a.reload)
+				a.panel.Update(a.relist)
 			}
 		})
 		if clip = nil; large {
@@ -380,17 +386,20 @@ func (a *app) show() {
 		a.newPanel()
 	}
 	target := frontWindow()
+	if a.settings.PanelPinned && a.panel.IsVisible() {
+		target = a.pasteTarget() // the panel itself may be in front
+	}
 	if a.trayFlyout != nil {
 		target = a.trayTarget
 		a.closeTrayMenu()
 	}
 	a.target = target
 	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
-	width := min(panelWidth, d.WorkArea.Width-2*panelMargin)
-	height := min(panelHeight, d.WorkArea.Height-2*panelMargin)
-	a.panel.SetSize(width, height)
-	a.panel.SetPosition(placeAt(d.WorkArea.X, d.WorkArea.Width, width, a.settings.PanelX),
-		placeAt(d.WorkArea.Y, d.WorkArea.Height, height, a.settings.PanelY))
+	a.peeking = false
+	a.panelNarrow, a.panelShift = a.wantsNarrow(), 0
+	bounds := a.panelBounds(d.WorkArea)
+	a.panel.SetSize(bounds.Width, bounds.Height)
+	a.panel.SetPosition(bounds.X, bounds.Y)
 	a.query, a.filter, a.chosen, a.scrollTo = "", FilterAll, 0, true
 	a.source = ""
 	a.picked = nil
@@ -405,13 +414,17 @@ func (a *app) show() {
 	a.reload()
 	a.input.Focus()
 	a.panel.Show()
+	a.followTarget()
 }
 
 func (a *app) toggle() {
-	if a.panel != nil && a.panel.IsVisible() {
-		a.panel.Hide()
-	} else {
+	switch {
+	case a.panel == nil || !a.panel.IsVisible():
 		a.show()
+	case a.settings.PanelPinned && !a.panel.IsFocused():
+		a.panel.Focus() // pinned, it was left for another app
+	default:
+		a.panel.Hide()
 	}
 }
 
@@ -466,7 +479,8 @@ func (a *app) newPanel() {
 		Content:       ui.View(a.view),
 	})
 	a.panel = panel
-	// Hide on Escape, Cmd-W or Alt-F4, and when the user goes elsewhere.
+	// Hide on Escape, Cmd-W or Alt-F4, and when the user goes elsewhere,
+	// unless it is pinned or a clip is dragged there.
 	// A short grace period keeps quick reopenings warm. Quitting destroys it.
 	// Quit asks every window to close, and a close prevented cancels it.
 	panel.OnClose(func(e *mygo.CloseEvent) {
@@ -476,7 +490,11 @@ func (a *app) newPanel() {
 		e.PreventDefault()
 		panel.Hide()
 	})
-	panel.OnBlur(panel.Hide)
+	panel.OnBlur(func() {
+		if !a.settings.PanelPinned && a.dragged == nil {
+			panel.Hide()
+		}
+	})
 	panel.OnHide(func() { a.panelHidden(panel) })
 }
 
@@ -489,7 +507,7 @@ func (a *app) cancelPanelRelease() {
 }
 
 func (a *app) panelHidden(panel *mygo.Window) {
-	if a.panel != panel {
+	if a.panel != panel || a.aside {
 		return
 	}
 	restoreFront()
@@ -498,7 +516,7 @@ func (a *app) panelHidden(panel *mygo.Window) {
 	if a.recording {
 		a.stopRecording("")
 	}
-	a.settingsOpen = false
+	a.settingsOpen, a.peeking = false, false
 	a.dismissGroupUI()
 	a.deleteOpen, a.deleteIDs = false, nil
 	a.clearOpen, a.clearError = false, ""

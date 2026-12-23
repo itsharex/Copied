@@ -36,6 +36,11 @@ type Settings struct {
 	// from -1, at the left or the top, through 0, centered, to 1.
 	PanelX float64 `json:"panelX,omitempty"`
 	PanelY float64 `json:"panelY,omitempty"`
+	// Layout is what the panel shows: empty, the list and the preview;
+	// "list", the list alone.
+	Layout string `json:"layout,omitempty"`
+	// PanelPinned keeps the panel showing as the user goes to other apps.
+	PanelPinned bool `json:"panelPinned,omitempty"`
 }
 
 func settingsPath() (string, error) {

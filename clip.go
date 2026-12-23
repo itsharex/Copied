@@ -253,11 +253,16 @@ func writeClipboard(c *Clip, plain bool) error {
 	case KindFiles:
 		return mygo.Clipboard.WriteFiles(c.Files()...)
 	}
+	return mygo.Clipboard.Write(textData(c, plain))
+}
+
+// textData is the text of a clip, with its formatting unless plain.
+func textData(c *Clip, plain bool) transfer.Data {
 	reps := []transfer.Representation{transfer.Bytes(transfer.Text, []byte(c.Text))}
 	if c.HTML != "" && !plain {
 		reps = append(reps, transfer.Bytes(transfer.HTML, []byte(c.HTML)))
 	}
-	return mygo.Clipboard.Write(transfer.New(transfer.NewItem(reps...)))
+	return transfer.New(transfer.NewItem(reps...))
 }
 
 // detail is the line a card's footer shows.

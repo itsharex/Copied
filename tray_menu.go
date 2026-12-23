@@ -28,8 +28,10 @@ func (a *app) toggleTrayMenu() {
 	}
 	a.trayTarget = frontWindow()
 	if a.panel != nil && a.panel.IsVisible() {
-		a.trayTarget = a.target
-		a.panel.Hide()
+		a.trayTarget = a.pasteTarget()
+		if !a.settings.PanelPinned {
+			a.panel.Hide()
+		}
 	}
 	a.trayRecording = !a.paused.Load()
 	a.trayLogin = mygo.App.OpenAtLogin()

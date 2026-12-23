@@ -1593,3 +1593,53 @@ func PasswordManagersSkipped() string { return In(i18n.Locale()).PasswordManager
 func (msgs Messages) PasswordManagersSkipped() string {
 	return Catalog.Format(msgs.locale, "passwordManagersSkipped", nil)
 }
+
+// Preview says "Preview"
+// in the language the app shows.
+func Preview() string { return In(i18n.Locale()).Preview() }
+
+// Preview says "Preview"
+// in the language of msgs.
+func (msgs Messages) Preview() string {
+	return Catalog.Format(msgs.locale, "preview", nil)
+}
+
+// ShowPreview says "Show preview"
+// in the language the app shows.
+func ShowPreview() string { return In(i18n.Locale()).ShowPreview() }
+
+// ShowPreview says "Show preview"
+// in the language of msgs.
+func (msgs Messages) ShowPreview() string {
+	return Catalog.Format(msgs.locale, "showPreview", nil)
+}
+
+// HidePreview says "Hide preview"
+// in the language the app shows.
+func HidePreview() string { return In(i18n.Locale()).HidePreview() }
+
+// HidePreview says "Hide preview"
+// in the language of msgs.
+func (msgs Messages) HidePreview() string {
+	return Catalog.Format(msgs.locale, "hidePreview", nil)
+}
+
+// PinPanel says "Pin panel"
+// in the language the app shows.
+func PinPanel() string { return In(i18n.Locale()).PinPanel() }
+
+// PinPanel says "Pin panel"
+// in the language of msgs.
+func (msgs Messages) PinPanel() string {
+	return Catalog.Format(msgs.locale, "pinPanel", nil)
+}
+
+// UnpinPanel says "Unpin panel"
+// in the language the app shows.
+func UnpinPanel() string { return In(i18n.Locale()).UnpinPanel() }
+
+// UnpinPanel says "Unpin panel"
+// in the language of msgs.
+func (msgs Messages) UnpinPanel() string {
+	return Catalog.Format(msgs.locale, "unpinPanel", nil)
+}

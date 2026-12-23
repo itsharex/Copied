@@ -91,8 +91,10 @@ func (a *app) syncStackShortcut() {
 func (a *app) pasteNext() {
 	target := frontWindow()
 	if a.panel != nil && a.panel.IsVisible() {
-		target = a.target
-		a.panel.Hide()
+		target = a.pasteTarget()
+		if !a.settings.PanelPinned {
+			a.panel.Hide()
+		}
 	}
 	for len(a.stack) > 0 {
 		id := a.stack[0]
@@ -113,7 +115,7 @@ type pasteRequest struct {
 	target uintptr
 	ids    []int64 // the clips to paste, whose files are looked for first
 	writes []func() bool
-	panel  *mygo.Window // when set, the panel hides after the first successful write
+	panel  *mygo.Window // when set, the panel hides after the first successful write, unless pinned
 	epoch  uint64       // cancel a queued request if its panel session ended
 	// restore puts back what the clipboard held, after the last paste.
 	restore bool
@@ -142,6 +144,7 @@ func (a *app) runPaste(p pasteRequest) {
 	a.lookBeforePaste(p.ids)
 	started := false
 	var saved *savedClipboard
+	var aside *mygo.Window
 	for _, write := range p.writes {
 		var ok, canceled bool
 		mygo.RunOnMain(func() {
@@ -157,8 +160,12 @@ func (a *app) runPaste(p pasteRequest) {
 			if ok && saved != nil {
 				saved.mark, _ = clipboardSeq()
 			}
-			if ok && !started && p.panel != nil {
-				p.panel.Hide()
+			if ok && !started {
+				// Without an app to go to, the keys would come to the panel.
+				if p.panel != nil && (!a.settings.PanelPinned || p.target == 0) {
+					p.panel.Hide()
+				}
+				aside = a.stepAside()
 			}
 		})
 		if canceled {
@@ -169,6 +176,9 @@ func (a *app) runPaste(p pasteRequest) {
 			pasteInto(p.target)
 			time.Sleep(pasteGap)
 		}
+	}
+	if started {
+		mygo.RunOnMain(func() { a.pinnedAfterPaste(aside) })
 	}
 	if started && saved != nil {
 		time.Sleep(restoreDelay - pasteGap) // the last paste waited pasteGap

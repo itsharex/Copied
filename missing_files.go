@@ -174,9 +174,9 @@ func (a *app) fileClips(i int) []int64 {
 }
 
 // copyFilesOnly copies clips with files among them, once it looked for the
-// files, and hides the panel.
+// files, and hides the panel, unless pinned.
 func (a *app) copyFilesOnly(ids []int64) {
-	panel, epoch := a.panel, a.panelEpoch
+	epoch := a.panelEpoch
 	go func() {
 		a.lookBeforePaste(ids)
 		mygo.RunOnMain(func() {
@@ -190,7 +190,7 @@ func (a *app) copyFilesOnly(ids []int64) {
 				copied = a.copyBatch(ids, false)
 			}
 			if copied {
-				panel.Hide()
+				a.clipsUsed()
 			}
 		})
 	}()

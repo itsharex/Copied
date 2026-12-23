@@ -70,6 +70,10 @@ func (a *app) key(mods ui.Modifiers, key ui.Key) bool {
 		}
 		a.cycleGroup(mods == ui.Shift)
 	case mods == 0 && key == ui.KeyEscape:
+		if a.peeking {
+			a.peeking = false
+			return true
+		}
 		if len(a.picked) > 0 {
 			a.picked = nil
 			return true
@@ -98,10 +102,10 @@ func (a *app) key(mods ui.Modifiers, key ui.Key) bool {
 	case mods == ui.Shift && key == ui.KeyEnter:
 		a.paste(a.chosen, true)
 	case mods == 0 && key == ui.KeySpace:
-		if a.query != "" || !a.choosingImage() {
+		if a.query != "" || !a.takesSpace() {
 			return false // typed in the search field
 		}
-		a.preview.viewing = true
+		a.openWithSpace()
 	case mods == ui.Cmd && key == ui.KeyEnter:
 		a.copyOnly(a.chosen)
 	case mods == ui.Cmd && key == ui.KeyBackspace:
@@ -199,10 +203,10 @@ func (a *app) view(c *ui.Context) {
 		if mods, key, valid := shortcutKeys(a.sourceShortcut()); valid {
 			combos = append(combos, combo{mods, key})
 		}
-		if a.query != "" || a.source != "" || len(a.picked) > 0 {
+		if a.query != "" || a.source != "" || len(a.picked) > 0 || a.peeking {
 			combos = append(combos, combo{0, ui.KeyEscape})
 		}
-		if a.query == "" && a.choosingImage() && !a.preview.viewing {
+		if a.query == "" && a.takesSpace() && !a.preview.viewing {
 			combos = append(combos, combo{0, ui.KeySpace})
 		}
 		for _, digit := range digitKeys {
@@ -234,6 +238,7 @@ func (a *app) view(c *ui.Context) {
 		a.imageViewer(c)
 	})
 	a.scrollTo = false
+	a.syncPanelWidth()
 }
 
 // header gives groups their own row, above the search and its filters.
@@ -245,7 +250,7 @@ func (a *app) header(c *ui.Context) {
 	if width < 960 {
 		brandWidth = 24
 	}
-	groupWidth := max(float32(100), width-44-brandWidth-30-2*12)
+	groupWidth := max(float32(100), width-44-brandWidth-58-30-3*12)
 	if width >= 1100 {
 		groupWidth -= 62
 	}
@@ -270,6 +275,7 @@ func (a *app) header(c *ui.Context) {
 			})
 		}
 
+		a.panelTools(c)
 		gear := ui.Row(c.Key(settingsTipKey(a.searchSession))).Size(30, 30).Shrink(0).Center().Radius(9).Cursor(ui.CursorPointer).
 			Label(tx.Settings()).Description(tx.Settings())
 		ui.TooltipBase(c, gear, func(tip ui.Element) {
@@ -311,9 +317,13 @@ func (a *app) header(c *ui.Context) {
 				a.sourcePicker(c, t, sourceToken)
 				return
 			}
+			placeholder := tx.SearchHistory()
+			if a.listAlone(c) {
+				placeholder = tx.Search()
+			}
 			input := ui.TextInputBase(c.Key(searchInputKey(a.searchSession)), &a.query).Bind(&a.input).Grow(1).FontSize(13).
 				CaretColor(t.Accent).
-				Placeholder(tx.SearchHistory()).Label(tx.Search()).
+				Placeholder(placeholder).Label(tx.Search()).
 				OnTextKey(func(k ui.TextKey) bool {
 					if k.Mods == 0 && k.Key == ui.KeyBackspace && k.Text() == "" && a.source != "" {
 						a.selectSource("")
@@ -329,11 +339,12 @@ func (a *app) header(c *ui.Context) {
 					a.openSourcePicker(query)
 					return
 				}
-				// A space typed first, over a picture, shows it rather than
-				// searching: the search field has the keys while the panel shows.
-				if a.query != "" && strings.TrimSpace(a.query) == "" && a.choosingImage() {
+				// A space typed first, over a picture or with the list alone,
+				// shows the clip rather than searching: the search field has the
+				// keys while the panel shows.
+				if a.query != "" && strings.TrimSpace(a.query) == "" && a.takesSpace() {
 					a.query = ""
-					a.preview.viewing = true
+					a.openWithSpace()
 					return
 				}
 				a.chosen, a.scrollTo = 0, true
@@ -344,7 +355,8 @@ func (a *app) header(c *ui.Context) {
 	})
 }
 
-// content is the list of clips beside the preview of the chosen one.
+// content is the list of clips, beside the preview of the chosen one unless
+// the panel shows the list alone.
 func (a *app) content(c *ui.Context) {
 	t := c.Theme()
 	tx := locales.In(c.Locale())
@@ -366,8 +378,10 @@ func (a *app) content(c *ui.Context) {
 		if act := a.list(c); act != nil {
 			action = act
 		}
-		if act := a.detail(c); act != nil {
-			action = act
+		if !a.listAlone(c) {
+			if act := a.detail(c); act != nil {
+				action = act
+			}
 		}
 	})
 	if action != nil {
@@ -453,6 +467,7 @@ func (a *app) row(c *ui.Context, i int, clip *Clip) (action func()) {
 		a.clickCard(i, row.ClickModifiers())
 		a.input.Focus()
 	}
+	a.dragOut(row, clip)
 	if menuAction := a.cardMenu(c, row, i, clip); menuAction != nil {
 		action = menuAction
 	}
@@ -668,7 +683,9 @@ func (a *app) footer(c *ui.Context) {
 		{[]string{cmd, "⌫"}, tx.Delete()},
 		{[]string{"esc"}, tx.Close()},
 	}
-	if a.choosingImage() {
+	if a.listOnly() {
+		hints[2].keys, hints[2].label = []string{"space"}, tx.Preview()
+	} else if a.choosingImage() {
 		hints[2].keys, hints[2].label = []string{"space"}, tx.ViewImage()
 	}
 	hint := func(keys []string, label string) {
@@ -680,14 +697,16 @@ func (a *app) footer(c *ui.Context) {
 		})
 	}
 	ui.Row(c).Padding(0, 22, 16, 22).Gap(18).AlignItems(ui.Center).Children(func() {
-		editing := a.editing()
+		editing, alone := a.editing(), a.listAlone(c)
 		if editing {
 			hint([]string{"esc"}, tx.Done())
+		} else if alone {
+			a.listHints(c, hint)
 		} else if len(a.picked) > 1 {
 			a.batchHints(c, hint)
 		}
 		for i, h := range hints {
-			if editing || len(a.picked) > 1 {
+			if editing || alone || len(a.picked) > 1 {
 				break
 			}
 			if width < 900 && (i == 2 || i == 3 || i == 5) {

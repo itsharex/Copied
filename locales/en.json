@@ -155,5 +155,10 @@
   "afterPasteHint": "After pasting from the panel, puts back what you copied before.",
   "keepPasted": "Keep pasted item",
   "restoreClipboard": "Restore previous",
-  "passwordManagersSkipped": "Items password managers mark as hidden are never recorded"
+  "passwordManagersSkipped": "Items password managers mark as hidden are never recorded",
+  "preview": "Preview",
+  "showPreview": "Show preview",
+  "hidePreview": "Hide preview",
+  "pinPanel": "Pin panel",
+  "unpinPanel": "Unpin panel"
 }
